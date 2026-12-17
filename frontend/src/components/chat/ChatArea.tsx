@@ -111,12 +111,13 @@ export function ChatArea({
     const trimmed = draft.trim();
     if (!trimmed || sending || !conversation) return;
     setSending(true);
+    setDraft('');
     isNearBottomRef.current = true;
     try {
       await onSendMessage(trimmed);
-      setDraft('');
     } catch {
-      // Preserva rascunho em caso de erro
+      // Restaura rascunho em caso de erro de rede
+      setDraft(trimmed);
     } finally {
       setSending(false);
     }

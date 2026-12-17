@@ -362,6 +362,22 @@ export default function HomePage() {
   const handleSendMessage = async (conteudo: string) => {
     if (!activeConversation) return;
     const clientMessageId = `client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const nowIso = new Date().toISOString();
+
+    // Optimistic UI: exibe a mensagem instantaneamente com ícone de relógio (PENDING)
+    const optimisticMsg: Message = {
+      id: clientMessageId,
+      conversationId: activeConversation.id,
+      whatsappMessageId: clientMessageId,
+      conteudo,
+      tipo: 'TEXT',
+      direcao: 'OUTBOUND',
+      status: 'PENDING',
+      timestamp: nowIso,
+      createdAt: nowIso,
+    };
+
+    setMessages((prev) => [...prev, optimisticMsg]);
 
     try {
       const res = await api.post<{
@@ -374,8 +390,13 @@ export default function HomePage() {
       });
 
       setMessages((prev) => {
-        if (prev.some((m) => m.id === res.data.message.id)) return prev;
-        return [...prev, res.data.message];
+        const withoutOptimistic = prev.filter((m) => m.id !== clientMessageId);
+        if (withoutOptimistic.some((m) => m.id === res.data.message.id)) {
+          return withoutOptimistic.map((m) =>
+            m.id === res.data.message.id ? res.data.message : m
+          );
+        }
+        return [...withoutOptimistic, res.data.message];
       });
 
       if (res.data.message.status === 'FAILED') {
@@ -384,6 +405,11 @@ export default function HomePage() {
         toast.info(res.data.deliveryNote);
       }
     } catch (err) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === clientMessageId ? { ...m, status: 'FAILED' } : m
+        )
+      );
       toast.error(extractApiError(err, 'Erro ao enviar mensagem.'));
       throw err;
     }

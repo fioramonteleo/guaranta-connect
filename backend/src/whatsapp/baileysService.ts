@@ -37,6 +37,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
   private reconnectTimer: NodeJS.Timeout | null = null;
   private incomingHandler: ((msg: IncomingWhatsAppMessage) => Promise<void>) | null = null;
   private cachedHasSession = false;
+  private resolvedJidCache = new Map<string, string>();
 
   public onIncomingMessage(handler: (msg: IncomingWhatsAppMessage) => Promise<void>): void {
     this.incomingHandler = handler;
@@ -362,11 +363,15 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     // 1. Se temos o whatsappJid salvo (@lid ou @s.whatsapp.net), usa diretamente.
     // 2. Se o número tem 14+ dígitos (padrão WhatsApp LID), envia para @lid.
     // 3. Caso contrário, resolve via onWhatsApp ou usa @s.whatsapp.net.
-    let targetJid = whatsappJid && whatsappJid.includes('@') ? whatsappJid : '';
+    let targetJid =
+      whatsappJid && whatsappJid.includes('@')
+        ? whatsappJid
+        : this.resolvedJidCache.get(digits) || '';
 
     if (!targetJid) {
       if (digits.length >= 14) {
         targetJid = `${digits}@lid`;
+        this.resolvedJidCache.set(digits, targetJid);
       } else {
         targetJid = `${digits}@s.whatsapp.net`;
         try {
@@ -380,6 +385,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
           if (match?.exists && match.jid) {
             targetJid = match.jid;
           }
+          this.resolvedJidCache.set(digits, targetJid);
         } catch (err) {
           if (err instanceof Error && err.message.includes('não possui conta ativa')) {
             throw err;

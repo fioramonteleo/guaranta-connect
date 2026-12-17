@@ -6,6 +6,7 @@ import {
   SignalDataTypeMap,
 } from '@whiskeysockets/baileys';
 import { prisma } from '../database/prisma';
+import { logger } from '../config/logger';
 
 const CREDS_KEY = 'creds';
 
@@ -25,31 +26,61 @@ export async function clearPrismaSession(): Promise<void> {
   await prisma.whatsAppSession.deleteMany({});
 }
 
+/**
+ * AuthState de alta performance com cache em memória (RAM) + persistência no Neon PostgreSQL.
+ * Elimina dezenas de round-trips de rede durante o handshake e o envio de mensagens.
+ */
 export async function usePrismaAuthState(): Promise<{
   state: AuthenticationState;
   saveCreds: () => Promise<void>;
 }> {
-  const readData = async (key: string): Promise<unknown | null> => {
-    const row = await prisma.whatsAppSession.findUnique({ where: { key } });
-    if (!row) return null;
-    return JSON.parse(row.value, BufferJSON.reviver);
+  // Carrega toda a sessão do Neon em UMA única consulta
+  const allRows = await prisma.whatsAppSession.findMany();
+  const memoryCache = new Map<string, string>();
+  for (const row of allRows) {
+    memoryCache.set(row.key, row.value);
+  }
+
+  // Fila de escrita assíncrona com debounce curto para persistir sem travar o envio
+  const pendingWrites = new Map<string, string | null>();
+  let flushTimer: NodeJS.Timeout | null = null;
+
+  const flushToDb = async () => {
+    flushTimer = null;
+    if (pendingWrites.size === 0) return;
+
+    const batch = Array.from(pendingWrites.entries());
+    pendingWrites.clear();
+
+    try {
+      await Promise.all(
+        batch.map(([key, serialized]) => {
+          if (serialized === null) {
+            return prisma.whatsAppSession.deleteMany({ where: { key } });
+          }
+          return prisma.whatsAppSession.upsert({
+            where: { key },
+            update: { value: serialized },
+            create: { key, value: serialized },
+          });
+        })
+      );
+    } catch (err) {
+      logger.warn({ err }, 'Falha ao sincronizar chaves de sessão WhatsApp no banco');
+    }
   };
 
-  const writeData = async (key: string, data: unknown): Promise<void> => {
-    const serialized = JSON.stringify(data, BufferJSON.replacer);
-    await prisma.whatsAppSession.upsert({
-      where: { key },
-      update: { value: serialized },
-      create: { key, value: serialized },
-    });
+  const scheduleFlush = () => {
+    if (flushTimer) return;
+    flushTimer = setTimeout(() => {
+      void flushToDb();
+    }, 300);
   };
 
-  const removeData = async (key: string): Promise<void> => {
-    await prisma.whatsAppSession.deleteMany({ where: { key } });
-  };
-
-  const creds: AuthenticationCreds =
-    ((await readData(CREDS_KEY)) as AuthenticationCreds | null) || initAuthCreds();
+  const rawCreds = memoryCache.get(CREDS_KEY);
+  const creds: AuthenticationCreds = rawCreds
+    ? (JSON.parse(rawCreds, BufferJSON.reviver) as AuthenticationCreds)
+    : initAuthCreds();
 
   return {
     state: {
@@ -57,13 +88,8 @@ export async function usePrismaAuthState(): Promise<{
       keys: {
         get: async (type, ids) => {
           const data: { [id: string]: SignalDataTypeMap[typeof type] } = {};
-          const dbKeys = ids.map((id) => `${type}-${id}`);
-          const rows = await prisma.whatsAppSession.findMany({
-            where: { key: { in: dbKeys } },
-          });
-          const rowMap = new Map(rows.map((r) => [r.key, r.value]));
           for (const id of ids) {
-            const raw = rowMap.get(`${type}-${id}`);
+            const raw = memoryCache.get(`${type}-${id}`);
             if (raw) {
               data[id] = JSON.parse(raw, BufferJSON.reviver);
             }
@@ -71,7 +97,6 @@ export async function usePrismaAuthState(): Promise<{
           return data;
         },
         set: async (data) => {
-          const ops: Array<Promise<void>> = [];
           for (const category of Object.keys(data) as Array<keyof SignalDataTypeMap>) {
             const categoryEntries = data[category];
             if (!categoryEntries) continue;
@@ -79,18 +104,25 @@ export async function usePrismaAuthState(): Promise<{
               const value = categoryEntries[id];
               const dbKey = `${category}-${id}`;
               if (value) {
-                ops.push(writeData(dbKey, value));
+                const serialized = JSON.stringify(value, BufferJSON.replacer);
+                memoryCache.set(dbKey, serialized);
+                pendingWrites.set(dbKey, serialized);
               } else {
-                ops.push(removeData(dbKey));
+                memoryCache.delete(dbKey);
+                pendingWrites.set(dbKey, null);
               }
             }
           }
-          await Promise.all(ops);
+          scheduleFlush();
         },
       },
     },
     saveCreds: async () => {
-      await writeData(CREDS_KEY, creds);
+      const serialized = JSON.stringify(creds, BufferJSON.replacer);
+      memoryCache.set(CREDS_KEY, serialized);
+      pendingWrites.set(CREDS_KEY, serialized);
+      // Persiste creds imediatamente para garantir segurança na reconexão
+      await flushToDb();
     },
   };
 }
