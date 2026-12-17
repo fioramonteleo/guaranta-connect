@@ -266,8 +266,19 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
       const content = this.extractTextContent(msg);
       if (!content || !content.trim()) return;
 
-      const phone = remoteJid.split('@')[0].replace(/\D/g, '');
+      // Suporte a WhatsApp LID (@lid): usa remoteJidAlt se disponível para obter o telefone real,
+      // preservando o remoteJid exato para responder sem falhas.
+      const altJid = (msg.key as { remoteJidAlt?: string }).remoteJidAlt || '';
+      const phoneSourceJid =
+        remoteJid.endsWith('@lid') && altJid.endsWith('@s.whatsapp.net')
+          ? altJid
+          : remoteJid;
+
+      const phone = phoneSourceJid.split('@')[0].split(':')[0].replace(/\D/g, '');
       if (!phone) return;
+
+      const preferredReplyJid =
+        altJid.endsWith('@s.whatsapp.net') ? altJid : remoteJid;
 
       const whatsappMessageId = msg.key.id || `wa-${Date.now()}-${Math.random()}`;
       const tsSeconds = Number(msg.messageTimestamp || Math.floor(Date.now() / 1000));
@@ -276,6 +287,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
         await this.incomingHandler({
           whatsappMessageId,
           phone,
+          whatsappJid: preferredReplyJid,
           pushName: msg.pushName || null,
           content: content.trim(),
           timestamp: new Date(tsSeconds * 1000),
@@ -333,14 +345,41 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     }
   }
 
-  public async sendTextMessage(phone: string, text: string): Promise<{ whatsappMessageId: string }> {
+  public async sendTextMessage(
+    phone: string,
+    text: string,
+    whatsappJid?: string | null
+  ): Promise<{ whatsappMessageId: string }> {
     if (!this.sock || this.state !== 'CONNECTED') {
       throw new Error('WhatsApp não está conectado no momento.');
     }
 
     const digits = phone.replace(/\D/g, '');
-    const jid = `${digits}@s.whatsapp.net`;
-    const sent = await this.sock.sendMessage(jid, { text });
+
+    // Define o JID correto:
+    // 1. Se temos o whatsappJid salvo (@lid ou @s.whatsapp.net), usa diretamente.
+    // 2. Se o número tem 14+ dígitos (padrão WhatsApp LID), envia para @lid.
+    // 3. Caso contrário, resolve via onWhatsApp ou usa @s.whatsapp.net.
+    let targetJid = whatsappJid && whatsappJid.includes('@') ? whatsappJid : '';
+
+    if (!targetJid) {
+      if (digits.length >= 14) {
+        targetJid = `${digits}@lid`;
+      } else {
+        targetJid = `${digits}@s.whatsapp.net`;
+        try {
+          const results = await this.sock.onWhatsApp(targetJid);
+          const match = results?.[0];
+          if (match?.exists && match.jid) {
+            targetJid = match.jid;
+          }
+        } catch {
+          // Segue com targetJid padrão se onWhatsApp não responder
+        }
+      }
+    }
+
+    const sent = await this.sock.sendMessage(targetJid, { text });
     const whatsappMessageId = sent?.key?.id || `local-${Date.now()}`;
     return { whatsappMessageId };
   }

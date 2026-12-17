@@ -41,6 +41,7 @@ model Contact {
   id              String              @id @default(cuid())
   nome            String
   telefone        String              @unique
+  whatsappJid     String?             // JID exato do WhatsApp (@s.whatsapp.net ou @lid)
   categoria       String              @default("OUTROS") // FUNCIONARIO_PREFEITURA | CLT | CDHU | OUTROS
   categorias      String              @default("[]") // JSON array de múltiplas categorias
   categoriaOrigem String              @default("AUTO") // AUTO | MANUAL

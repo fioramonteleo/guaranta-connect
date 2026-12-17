@@ -31,9 +31,15 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
       data: {
         nome: incoming.pushName?.trim() || `Contato ${cleanPhone.slice(-4)}`,
         telefone: cleanPhone,
+        whatsappJid: incoming.whatsappJid || null,
         categoria: 'OUTROS',
         categoryId: defaultCategory?.id ?? null,
       },
+    });
+  } else if (incoming.whatsappJid && contact.whatsappJid !== incoming.whatsappJid) {
+    contact = await prisma.contact.update({
+      where: { id: contact.id },
+      data: { whatsappJid: incoming.whatsappJid },
     });
   }
 
@@ -152,7 +158,8 @@ export async function sendConversationMessage(params: {
     try {
       const sent = await whatsappService.sendTextMessage(
         conversation.contact.telefone,
-        params.conteudo
+        params.conteudo,
+        conversation.contact.whatsappJid
       );
       whatsappMessageId = sent.whatsappMessageId;
       finalStatus = 'SENT';

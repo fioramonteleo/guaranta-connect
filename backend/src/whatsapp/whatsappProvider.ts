@@ -13,6 +13,7 @@ export interface WhatsAppStatusSnapshot {
 export interface IncomingWhatsAppMessage {
   whatsappMessageId: string;
   phone: string;
+  whatsappJid: string;
   pushName: string | null;
   content: string;
   timestamp: Date;
@@ -23,6 +24,10 @@ export interface IWhatsAppProvider {
   connect(): Promise<void>;
   disconnect(clearSession?: boolean): Promise<void>;
   refreshQr(): Promise<void>;
-  sendTextMessage(phone: string, text: string): Promise<{ whatsappMessageId: string }>;
+  sendTextMessage(
+    phone: string,
+    text: string,
+    whatsappJid?: string | null
+  ): Promise<{ whatsappMessageId: string }>;
   onIncomingMessage(handler: (msg: IncomingWhatsAppMessage) => Promise<void>): void;
 }
