@@ -70,6 +70,7 @@ export const createContactSchema = z.object({
   nome: z.string().min(2, 'O nome deve ter pelo menos 2 caracteres.').max(120),
   telefone: z.string().min(8, 'Informe um telefone válido.').max(25),
   categoria: categoryEnum.optional().default('OUTROS'),
+  categorias: z.array(categoryEnum).min(1).optional(),
   cpf: z
     .string()
     .nullable()
@@ -90,6 +91,7 @@ export const updateContactSchema = z.object({
   nome: z.string().min(2, 'O nome deve ter pelo menos 2 caracteres.').max(120).optional(),
   telefone: z.string().min(8, 'Telefone inválido.').max(25).optional(),
   categoria: categoryEnum.optional(),
+  categorias: z.array(categoryEnum).min(1).optional(),
   cpf: z
     .string()
     .nullable()
@@ -106,9 +108,14 @@ export const updateContactSchema = z.object({
   observacoes: z.string().max(2000).nullable().optional(),
 });
 
-export const updateCategorySchema = z.object({
-  categoria: categoryEnum,
-});
+export const updateCategorySchema = z
+  .object({
+    categoria: categoryEnum.optional(),
+    categorias: z.array(categoryEnum).min(1, 'Selecione ao menos uma categoria.').optional(),
+  })
+  .refine((data) => Boolean(data.categoria || (data.categorias && data.categorias.length > 0)), {
+    message: 'Informe ao menos uma categoria.',
+  });
 
 export const updateConversationStatusSchema = z.object({
   status: conversationStatusEnum,

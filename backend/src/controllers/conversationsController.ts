@@ -39,9 +39,14 @@ export async function listConversations(
     const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
     const includeArchived = req.query.includeArchived === 'true';
 
-    const contactWhere: Record<string, unknown> = {};
+    const contactConditions: Array<Record<string, unknown>> = [];
     if (categoria) {
-      contactWhere.categoria = categoria;
+      contactConditions.push({
+        OR: [
+          { categoria },
+          { categorias: { contains: `"${categoria}"` } },
+        ],
+      });
     }
 
     if (search) {
@@ -51,16 +56,21 @@ export async function listConversations(
           ? `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`
           : null;
 
-      contactWhere.OR = [
-        { nome: { contains: search } },
-        { telefone: { contains: digits || search } },
-        { cpf: { contains: search } },
-        ...(digits ? [{ cpf: { contains: digits } }] : []),
-        ...(formattedCpf ? [{ cpf: { contains: formattedCpf } }] : []),
-        { numeroConta: { contains: search } },
-        { matricula: { contains: search } },
-      ];
+      contactConditions.push({
+        OR: [
+          { nome: { contains: search } },
+          { telefone: { contains: digits || search } },
+          { cpf: { contains: search } },
+          ...(digits ? [{ cpf: { contains: digits } }] : []),
+          ...(formattedCpf ? [{ cpf: { contains: formattedCpf } }] : []),
+          { numeroConta: { contains: search } },
+          { matricula: { contains: search } },
+        ],
+      });
     }
+
+    const contactWhere: Record<string, unknown> =
+      contactConditions.length > 0 ? { AND: contactConditions } : {};
 
     const where: Record<string, unknown> = {
       contact: contactWhere,

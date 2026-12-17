@@ -10,6 +10,7 @@ import { ContactCard } from '@/components/contacts/ContactCard';
 import { NewContactModal } from '@/components/contacts/NewContactModal';
 import { api, extractApiError } from '@/services/api';
 import { useSocket } from '@/contexts/SocketContext';
+import { getContactCategories } from '@/utils/formatters';
 import {
   CategoryFilterOption,
   Contact,
@@ -21,12 +22,13 @@ import {
 } from '@/types';
 
 function matchesActiveCategory(
-  contactCategory: ContactCategory,
+  contact: Pick<Contact, 'categoria' | 'categorias'>,
   filter: CategoryFilterOption
 ): boolean {
   if (filter === 'ALL') return true;
-  if (filter === 'FUNCIONARIO') return contactCategory === 'FUNCIONARIO_PREFEITURA';
-  return contactCategory === filter;
+  const cats = getContactCategories(contact);
+  if (filter === 'FUNCIONARIO') return cats.includes('FUNCIONARIO_PREFEITURA');
+  return cats.includes(filter);
 }
 
 export default function HomePage() {
@@ -245,7 +247,7 @@ export default function HomePage() {
         ? updated.status === 'ARQUIVADO'
         : updated.status !== 'ARQUIVADO';
       const matchesCat =
-        matchesArchive && matchesActiveCategory(updated.contact.categoria, activeCat);
+        matchesArchive && matchesActiveCategory(updated.contact, activeCat);
 
       setConversations((prev) => {
         const exists = prev.some((c) => c.id === updated.id);
@@ -279,7 +281,7 @@ export default function HomePage() {
               ? { ...c, contact: updatedContact }
               : c
           )
-          .filter((c) => matchesActiveCategory(c.contact.categoria, activeCat))
+          .filter((c) => matchesActiveCategory(c.contact, activeCat))
       );
     };
 
@@ -337,14 +339,14 @@ export default function HomePage() {
     }
   };
 
-  const handleCategoryChange = async (
+  const handleCategoriesChange = async (
     contactId: string,
-    categoria: ContactCategory
+    categorias: ContactCategory[]
   ) => {
     try {
       const res = await api.patch<{ contact: Contact }>(
         `/contacts/${contactId}/category`,
-        { categoria }
+        { categorias }
       );
       setActiveConversation((prev) =>
         prev && prev.contactId === contactId
@@ -358,13 +360,13 @@ export default function HomePage() {
           )
           .filter((c) =>
             selectedCategory
-              ? matchesActiveCategory(c.contact.categoria, selectedCategory)
+              ? matchesActiveCategory(c.contact, selectedCategory)
               : false
           )
       );
-      toast.success('Categoria atualizada.');
+      toast.success('Filtros do contato atualizados.');
     } catch (err) {
-      toast.error(extractApiError(err, 'Erro ao atualizar categoria.'));
+      toast.error(extractApiError(err, 'Erro ao atualizar filtros do contato.'));
     }
   };
 
@@ -449,7 +451,7 @@ export default function HomePage() {
     setContactPanelOpen(false);
     if (
       selectedCategory &&
-      matchesActiveCategory(newConv.contact.categoria, selectedCategory)
+      matchesActiveCategory(newConv.contact, selectedCategory)
     ) {
       setConversations((prev) => [newConv, ...prev]);
     }
@@ -510,7 +512,7 @@ export default function HomePage() {
             loadingMore={loadingMore}
             onLoadMore={() => void handleLoadMoreMessages()}
             onSendMessage={handleSendMessage}
-            onCategoryChange={handleCategoryChange}
+            onCategoriesChange={handleCategoriesChange}
             onStatusChange={handleStatusChange}
             onMarkUnread={handleMarkUnread}
             onMarkRead={handleMarkRead}

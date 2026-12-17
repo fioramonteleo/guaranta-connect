@@ -13,13 +13,13 @@ import {
   Users,
   Building2,
   Home,
-  Briefcase,
   Inbox,
 } from 'lucide-react';
 import { CategoryFilterOption, Conversation } from '@/types';
 import {
   formatConversationTime,
   getCategoryMeta,
+  getContactCategories,
 } from '@/utils/formatters';
 import { DefaultContactAvatar } from '@/components/ui/DefaultContactAvatar';
 
@@ -63,12 +63,6 @@ const CATEGORY_ITEMS: Array<{
     label: 'Funcionários',
     description: 'Servidores da Prefeitura',
     icon: Building2,
-  },
-  {
-    key: 'CLT',
-    label: 'CLT',
-    description: 'Vínculo trabalhista CLT',
-    icon: Briefcase,
   },
   {
     key: 'OUTROS',
@@ -304,7 +298,7 @@ export function ConversationList({
         ) : (
           conversations.map((conv) => {
             const isSelected = conv.id === selectedId;
-            const cat = getCategoryMeta(conv.contact.categoria);
+            const cats = getContactCategories(conv.contact);
             const lastMsg = conv.messages?.[0];
             const hasUnread = conv.unreadCount > 0;
 
@@ -362,12 +356,18 @@ export function ConversationList({
                   </div>
 
                   {selectedCategory === 'ALL' && (
-                    <div className="mt-1">
-                      <span
-                        className={`inline-block rounded border px-1.5 py-[1px] text-[10px] font-medium ${cat.badgeClass}`}
-                      >
-                        {cat.shortLabel}
-                      </span>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {cats.map((c) => {
+                        const meta = getCategoryMeta(c);
+                        return (
+                          <span
+                            key={c}
+                            className={`inline-block rounded border px-1.5 py-[1px] text-[10px] font-medium ${meta.badgeClass}`}
+                          >
+                            {meta.shortLabel}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

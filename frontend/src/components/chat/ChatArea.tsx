@@ -31,6 +31,8 @@ import {
   formatDateSeparator,
   formatPhone,
   formatShortTime,
+  getCategoryMeta,
+  getContactCategories,
 } from '@/utils/formatters';
 import { api, extractApiError } from '@/services/api';
 import { DefaultContactAvatar } from '@/components/ui/DefaultContactAvatar';
@@ -43,7 +45,7 @@ interface ChatAreaProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   onSendMessage: (content: string) => Promise<void>;
-  onCategoryChange: (contactId: string, categoria: ContactCategory) => Promise<void>;
+  onCategoriesChange: (contactId: string, categorias: ContactCategory[]) => Promise<void>;
   onStatusChange: (conversationId: string, status: ConversationStatus) => Promise<void>;
   onMarkUnread: (conversationId: string) => Promise<void>;
   onMarkRead: (conversationId: string) => Promise<void>;
@@ -61,7 +63,7 @@ export function ChatArea({
   loadingMore,
   onLoadMore,
   onSendMessage,
-  onCategoryChange,
+  onCategoriesChange,
   onStatusChange,
   onMarkUnread,
   onMarkRead,
@@ -74,6 +76,7 @@ export function ChatArea({
   const [sending, setSending] = useState(false);
   const [suggestingAi, setSuggestingAi] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [quickRepliesOpen, setQuickRepliesOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -83,6 +86,7 @@ export function ChatArea({
 
   useEffect(() => {
     setMenuOpen(false);
+    setCategoryMenuOpen(false);
     setQuickRepliesOpen(false);
     if (conversation?.id !== prevConversationIdRef.current) {
       prevConversationIdRef.current = conversation?.id ?? null;
@@ -175,8 +179,22 @@ export function ChatArea({
     );
   }
 
+  const activeCategories = getContactCategories(conversation.contact);
+
+  const handleToggleCategory = async (cat: ContactCategory) => {
+    const exists = activeCategories.includes(cat);
+    if (exists && activeCategories.length === 1) {
+      toast.info('O contato precisa manter ao menos uma categoria.');
+      return;
+    }
+    const next = exists
+      ? activeCategories.filter((c) => c !== cat)
+      : [...activeCategories, cat];
+    await onCategoriesChange(conversation.contact.id, next);
+  };
+
   const filteredQuickReplies = quickReplies.filter(
-    (q) => !q.categoria || q.categoria === conversation.contact.categoria
+    (q) => !q.categoria || activeCategories.includes(q.categoria)
   );
 
   let lastDateLabel = '';
@@ -208,22 +226,46 @@ export function ChatArea({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <select
-            aria-label="Categoria do contato"
-            value={conversation.contact.categoria}
-            onChange={(e) =>
-              void onCategoryChange(
-                conversation.contact.id,
-                e.target.value as ContactCategory
-              )
-            }
-            className="rounded border border-[#d1d7db] bg-white px-2.5 py-1 text-xs text-[#111b21] focus:border-[#2563EB] focus:outline-none"
-          >
-            <option value="FUNCIONARIO_PREFEITURA">Funcionário</option>
-            <option value="CLT">CLT</option>
-            <option value="CDHU">CDHU</option>
-            <option value="OUTROS">Outros</option>
-          </select>
+          {/* Seletor multi-categoria discreto */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setCategoryMenuOpen((v) => !v)}
+              className="flex items-center gap-1 rounded border border-[#d1d7db] bg-white px-2.5 py-1 text-xs text-[#111b21] hover:bg-[#f5f6f6]"
+            >
+              <span>
+                {activeCategories.map((c) => getCategoryMeta(c).shortLabel).join(', ')}
+              </span>
+            </button>
+
+            {categoryMenuOpen && (
+              <div className="absolute right-0 mt-1 w-48 rounded border border-[#d1d7db] bg-white py-1 shadow-md z-30">
+                <p className="border-b border-[#e9edef] px-3 py-1.5 text-[10px] font-medium uppercase text-[#667781]">
+                  Filtros do contato
+                </p>
+                {(
+                  [
+                    { key: 'FUNCIONARIO_PREFEITURA', label: 'Funcionário' },
+                    { key: 'CDHU', label: 'CDHU' },
+                    { key: 'OUTROS', label: 'Outros' },
+                  ] as Array<{ key: ContactCategory; label: string }>
+                ).map((opt) => {
+                  const checked = activeCategories.includes(opt.key);
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => void handleToggleCategory(opt.key)}
+                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-[#111b21] hover:bg-[#f0f2f5]"
+                    >
+                      <span>{opt.label}</span>
+                      {checked && <Check className="h-3.5 w-3.5 text-[#2563EB]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

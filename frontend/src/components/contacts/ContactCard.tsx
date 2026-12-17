@@ -19,6 +19,7 @@ import {
   applyDateMask,
   formatPhone,
   getCategoryMeta,
+  getContactCategories,
 } from '@/utils/formatters';
 import { api, extractApiError } from '@/services/api';
 import { DefaultContactAvatar } from '@/components/ui/DefaultContactAvatar';
@@ -97,7 +98,10 @@ export function ContactCard({
 
   if (!open) return null;
 
-  const cat = getCategoryMeta(contact.categoria);
+  const activeCategories = getContactCategories(contact);
+  const isCdhu = activeCategories.includes('CDHU');
+  const isFunc = activeCategories.includes('FUNCIONARIO_PREFEITURA');
+  const isOnlyOther = !isCdhu && !isFunc;
 
   const copyValue = async (label: string, value: string, key: string) => {
     if (!value.trim()) {
@@ -252,11 +256,19 @@ export function ContactCard({
             {contact.nome}
           </h3>
           <p className="text-xs text-[#667781]">{formatPhone(contact.telefone)}</p>
-          <span
-            className={`mt-1 inline-block rounded border px-1.5 py-[1px] text-[10px] font-medium ${cat.badgeClass}`}
-          >
-            {cat.label}
-          </span>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {activeCategories.map((c) => {
+              const meta = getCategoryMeta(c);
+              return (
+                <span
+                  key={c}
+                  className={`inline-block rounded border px-1.5 py-[1px] text-[10px] font-medium ${meta.badgeClass}`}
+                >
+                  {meta.label}
+                </span>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -341,7 +353,7 @@ export function ContactCard({
         onSubmit={handleSave}
         className="flex flex-1 flex-col overflow-y-auto px-4 py-3.5 space-y-3.5"
       >
-        {contact.categoria === 'CDHU' && (
+        {isCdhu && (
           <>
             <div>
               <label className="mb-1 block text-xs text-[#667781]">
@@ -467,8 +479,15 @@ export function ContactCard({
           </>
         )}
 
-        {contact.categoria === 'FUNCIONARIO_PREFEITURA' && (
+        {isFunc && (
           <>
+            {isCdhu && (
+              <div className="border-t border-[#e9edef] pt-3">
+                <span className="text-[11px] font-medium uppercase text-[#667781]">
+                  Dados Funcionais (Prefeitura)
+                </span>
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs text-[#667781]">
                 Nome completo
@@ -515,39 +534,43 @@ export function ContactCard({
               />
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs text-[#667781]">CPF</label>
-              <input
-                type="text"
-                value={cpf}
-                onChange={(e) => {
-                  setCpf(applyCpfMask(e.target.value));
-                  setIsDirty(true);
-                }}
-                placeholder="000.000.000-00"
-                maxLength={14}
-                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
-              />
-            </div>
+            {!isCdhu && (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs text-[#667781]">CPF</label>
+                  <input
+                    type="text"
+                    value={cpf}
+                    onChange={(e) => {
+                      setCpf(applyCpfMask(e.target.value));
+                      setIsDirty(true);
+                    }}
+                    placeholder="000.000.000-00"
+                    maxLength={14}
+                    className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
 
-            <div>
-              <label className="mb-1 block text-xs text-[#667781]">
-                Observações
-              </label>
-              <textarea
-                rows={4}
-                value={observacoes}
-                onChange={(e) => {
-                  setObservacoes(e.target.value);
-                  setIsDirty(true);
-                }}
-                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
-              />
-            </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[#667781]">
+                    Observações
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={observacoes}
+                    onChange={(e) => {
+                      setObservacoes(e.target.value);
+                      setIsDirty(true);
+                    }}
+                    className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
+                  />
+                </div>
+              </>
+            )}
           </>
         )}
 
-        {(contact.categoria === 'CLT' || contact.categoria === 'OUTROS') && (
+        {isOnlyOther && (
           <>
             <div>
               <label className="mb-1 block text-xs text-[#667781]">Nome</label>
@@ -627,7 +650,7 @@ export function ContactCard({
             SALVAR ALTERAÇÕES
           </button>
 
-          {contact.categoria === 'CDHU' && (
+          {isCdhu && (
             <button
               type="button"
               onClick={() => void handleCopyCdhuBundle()}

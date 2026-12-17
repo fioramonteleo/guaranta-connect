@@ -42,6 +42,7 @@ model Contact {
   nome            String
   telefone        String              @unique
   categoria       String              @default("OUTROS") // FUNCIONARIO_PREFEITURA | CLT | CDHU | OUTROS
+  categorias      String              @default("[]") // JSON array de múltiplas categorias
   categoriaOrigem String              @default("AUTO") // AUTO | MANUAL
   categoriaManual Boolean             @default(false)
   categoryId      String?

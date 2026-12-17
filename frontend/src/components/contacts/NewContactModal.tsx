@@ -15,10 +15,19 @@ interface NewContactModalProps {
 export function NewContactModal({ open, onClose, onCreated }: NewContactModalProps) {
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [categoria, setCategoria] = useState<ContactCategory>('OUTROS');
+  const [categorias, setCategorias] = useState<ContactCategory[]>(['OUTROS']);
   const [saving, setSaving] = useState(false);
 
   if (!open) return null;
+
+  const toggleCategory = (cat: ContactCategory) => {
+    setCategorias((prev) => {
+      if (prev.includes(cat)) {
+        return prev.length === 1 ? prev : prev.filter((c) => c !== cat);
+      }
+      return [...prev, cat];
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,13 +41,14 @@ export function NewContactModal({ open, onClose, onCreated }: NewContactModalPro
       const res = await api.post<{ conversation: Conversation }>('/contacts', {
         nome: nome.trim(),
         telefone: telefone.trim(),
-        categoria,
+        categoria: categorias[0],
+        categorias,
       });
       toast.success('Contato cadastrado e conversa iniciada.');
       onCreated(res.data.conversation);
       setNome('');
       setTelefone('');
-      setCategoria('OUTROS');
+      setCategorias(['OUTROS']);
       onClose();
     } catch (err) {
       toast.error(extractApiError(err, 'Não foi possível criar o contato.'));
@@ -96,19 +106,34 @@ export function NewContactModal({ open, onClose, onCreated }: NewContactModalPro
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              Categoria inicial
+            <label className="mb-1.5 block text-xs font-medium text-[#3b4a54]">
+              Categorias (selecione uma ou mais)
             </label>
-            <select
-              value={categoria}
-              onChange={(e) => setCategoria(e.target.value as ContactCategory)}
-              className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
-            >
-              <option value="OUTROS">Outros</option>
-              <option value="CDHU">CDHU</option>
-              <option value="FUNCIONARIO_PREFEITURA">Funcionário</option>
-              <option value="CLT">CLT</option>
-            </select>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { key: 'OUTROS', label: 'Outros' },
+                  { key: 'CDHU', label: 'CDHU' },
+                  { key: 'FUNCIONARIO_PREFEITURA', label: 'Funcionário' },
+                ] as Array<{ key: ContactCategory; label: string }>
+              ).map((opt) => {
+                const active = categorias.includes(opt.key);
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => toggleCategory(opt.key)}
+                    className={`rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                        : 'border-[#d1d7db] bg-white text-[#54656f] hover:bg-[#f0f2f5]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">

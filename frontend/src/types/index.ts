@@ -64,6 +64,7 @@ export interface Contact {
   nome: string;
   telefone: string;
   categoria: ContactCategory;
+  categorias?: string | ContactCategory[] | null;
   categoriaOrigem?: 'AUTO' | 'MANUAL';
   categoriaManual?: boolean;
   cpf: string | null;

@@ -1,4 +1,38 @@
-import { ContactCategory, ConversationStatus } from '@/types';
+import { Contact, ContactCategory, ConversationStatus } from '@/types';
+
+const VALID_CATEGORIES = new Set<ContactCategory>([
+  'FUNCIONARIO_PREFEITURA',
+  'CLT',
+  'CDHU',
+  'OUTROS',
+]);
+
+export function getContactCategories(
+  contact: Pick<Contact, 'categoria' | 'categorias'>
+): ContactCategory[] {
+  let parsed: unknown = [];
+  if (Array.isArray(contact.categorias)) {
+    parsed = contact.categorias;
+  } else if (typeof contact.categorias === 'string' && contact.categorias.trim()) {
+    try {
+      parsed = JSON.parse(contact.categorias);
+    } catch {
+      parsed = [];
+    }
+  }
+
+  const list = Array.isArray(parsed)
+    ? parsed.filter(
+        (c): c is ContactCategory =>
+          typeof c === 'string' && VALID_CATEGORIES.has(c as ContactCategory)
+      )
+    : [];
+
+  if (list.length > 0) {
+    return Array.from(new Set(list));
+  }
+  return [contact.categoria || 'OUTROS'];
+}
 
 export function formatPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');

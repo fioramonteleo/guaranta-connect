@@ -85,15 +85,25 @@ export async function createContact(
       throw new AppError('Já existe um contato cadastrado com este telefone.', 409);
     }
 
+    const uniqueCategories = Array.from(
+      new Set(
+        data.categorias && data.categorias.length > 0
+          ? data.categorias
+          : [data.categoria]
+      )
+    );
+    const primaryCategory = uniqueCategories[0];
+
     const categoryRecord = await prisma.category.findUnique({
-      where: { slug: data.categoria },
+      where: { slug: primaryCategory },
     });
 
     const contact = await prisma.contact.create({
       data: {
         nome: sanitizeText(data.nome),
         telefone: cleanPhone,
-        categoria: data.categoria,
+        categoria: primaryCategory,
+        categorias: JSON.stringify(uniqueCategories),
         categoryId: categoryRecord?.id ?? null,
         cpf: data.cpf ? formatCpf(data.cpf) : null,
         numeroConta: data.numeroConta ? sanitizeText(data.numeroConta) : null,
@@ -151,9 +161,17 @@ export async function updateContact(
       throw new AppError('Contato não encontrado.', 404);
     }
 
+    const nextCategoriesList =
+      data.categorias && data.categorias.length > 0
+        ? Array.from(new Set(data.categorias))
+        : data.categoria
+        ? [data.categoria]
+        : null;
+    const nextPrimaryCategory = nextCategoriesList ? nextCategoriesList[0] : undefined;
+
     let categoryId = existing.categoryId;
-    if (data.categoria && data.categoria !== existing.categoria) {
-      const cat = await prisma.category.findUnique({ where: { slug: data.categoria } });
+    if (nextPrimaryCategory && nextPrimaryCategory !== existing.categoria) {
+      const cat = await prisma.category.findUnique({ where: { slug: nextPrimaryCategory } });
       categoryId = cat?.id ?? null;
     }
 
@@ -162,9 +180,10 @@ export async function updateContact(
       data: {
         ...(data.nome !== undefined ? { nome: sanitizeText(data.nome) } : {}),
         ...(data.telefone !== undefined ? { telefone: sanitizePhone(data.telefone) } : {}),
-        ...(data.categoria !== undefined
+        ...(nextPrimaryCategory !== undefined && nextCategoriesList
           ? {
-              categoria: data.categoria,
+              categoria: nextPrimaryCategory,
+              categorias: JSON.stringify(nextCategoriesList),
               categoryId,
               categoriaManual: true,
               categoriaOrigem: 'MANUAL',
@@ -237,19 +256,31 @@ export async function updateContactCategory(
 ): Promise<void> {
   try {
     const id = String(req.params.id);
-    const { categoria } = updateCategorySchema.parse(req.body);
+    const parsed = updateCategorySchema.parse(req.body);
 
     const existing = await prisma.contact.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError('Contato não encontrado.', 404);
     }
 
-    const cat = await prisma.category.findUnique({ where: { slug: categoria } });
+    const uniqueCategories = Array.from(
+      new Set(
+        parsed.categorias && parsed.categorias.length > 0
+          ? parsed.categorias
+          : parsed.categoria
+          ? [parsed.categoria]
+          : [existing.categoria]
+      )
+    );
+    const primaryCategory = uniqueCategories[0];
+
+    const cat = await prisma.category.findUnique({ where: { slug: primaryCategory } });
 
     const updated = await prisma.contact.update({
       where: { id },
       data: {
-        categoria,
+        categoria: primaryCategory,
+        categorias: JSON.stringify(uniqueCategories),
         categoryId: cat?.id ?? null,
         categoriaManual: true,
         categoriaOrigem: 'MANUAL',
@@ -270,7 +301,7 @@ export async function updateContactCategory(
       acao: 'CHANGE_CATEGORY',
       entidade: 'Contact',
       entidadeId: updated.id,
-      detalhes: `Alterado de ${existing.categoria} para ${categoria}`,
+      detalhes: `Alterado de ${existing.categoria} para ${uniqueCategories.join(', ')}`,
       ip: req.ip,
     });
 
