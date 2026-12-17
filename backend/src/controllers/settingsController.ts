@@ -126,7 +126,7 @@ export async function triggerDatabaseBackup(
   next: NextFunction
 ): Promise<void> {
   try {
-    const backup = createDatabaseBackup();
+    const backup = await createDatabaseBackup();
     await recordAuditLog({
       userId: req.user?.id,
       acao: 'DATABASE_BACKUP',
@@ -138,7 +138,7 @@ export async function triggerDatabaseBackup(
       ok: true,
       filename: backup.filename,
       sizeBytes: backup.sizeBytes,
-      message: 'Backup local do banco SQLite realizado com sucesso.',
+      message: 'Backup do banco de dados realizado com sucesso.',
     });
   } catch (err) {
     next(err);

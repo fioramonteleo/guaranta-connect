@@ -58,13 +58,13 @@ export async function listConversations(
 
       contactConditions.push({
         OR: [
-          { nome: { contains: search } },
-          { telefone: { contains: digits || search } },
-          { cpf: { contains: search } },
-          ...(digits ? [{ cpf: { contains: digits } }] : []),
-          ...(formattedCpf ? [{ cpf: { contains: formattedCpf } }] : []),
-          { numeroConta: { contains: search } },
-          { matricula: { contains: search } },
+          { nome: { contains: search, mode: 'insensitive' } },
+          { telefone: { contains: digits || search, mode: 'insensitive' } },
+          { cpf: { contains: search, mode: 'insensitive' } },
+          ...(digits ? [{ cpf: { contains: digits, mode: 'insensitive' } }] : []),
+          ...(formattedCpf ? [{ cpf: { contains: formattedCpf, mode: 'insensitive' } }] : []),
+          { numeroConta: { contains: search, mode: 'insensitive' } },
+          { matricula: { contains: search, mode: 'insensitive' } },
         ],
       });
     }

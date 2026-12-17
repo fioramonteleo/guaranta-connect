@@ -191,6 +191,7 @@ ${transcript || '(Sem mensagens anteriores)'}`;
   public async extractContactData(params: {
     messages: ConversationMessageForAi[];
     phone?: string;
+    category?: string;
   }): Promise<ExtractedContactData> {
     const ai = this.getClient();
     const model = this.getModel();
@@ -203,17 +204,25 @@ ${transcript || '(Sem mensagens anteriores)'}`;
       })
       .join('\n');
 
-    const prompt = `Analise o histórico de mensagens abaixo de um atendimento da Prefeitura de Guarantã - SP e extraia EXCLUSIVAMENTE as informações explicitamente fornecidas nas mensagens.
+    const isCdhu = params.category === 'CDHU';
+
+    const prompt = `Analise o histórico de mensagens abaixo de um atendimento da Prefeitura de Guarantã - SP e extraia as informações fornecidas nas mensagens (podem estar em uma única mensagem ou em mensagens separadas).
+
+Categoria atual do contato: ${params.category || 'Não informada'}.
 
 REGRAS ESTRITAS:
 1. NÃO invente dados e NÃO complete informações por suposição.
-2. NÃO confunda números de telefone (como ${params.phone || 'o telefone do contato'}) com CPF ou número da conta.
-3. NÃO interprete números aleatórios como número de conta CDHU sem contexto claro (ex: "conta", "CDHU", "contrato").
-4. Retorne null para qualquer campo que não esteja explicitamente presente no histórico.
+2. NÃO confunda o telefone do contato (${params.phone || 'telefone'}) com CPF ou número da conta.
+3. ${
+      isCdhu
+        ? 'Como este contato é da categoria CDHU, cidadãos frequentemente enviam os 3 dados apenas como números soltos em mensagens separadas (sem escrever "conta:", "CPF:" ou "nascimento:"). Identifique pelo padrão: número de 5 a 9 dígitos costuma ser o numero_conta CDHU (ex: 1008763 ou 12345678); número de 11 dígitos é o CPF (ex: 33446423568 -> 334.464.235-68); número de 8 dígitos no padrão DDMMAAAA (ex: 15041980 -> 15/04/1980) ou data com barras/extenso é a data_nascimento.'
+        : 'Identifique numero_conta pelo contexto (ou sequência de 5 a 9 dígitos enviada junto com CPF e data de nascimento em atendimento habitacional/CDHU).'
+    }
+4. Retorne null para qualquer campo que não esteja presente no histórico.
 5. Formate CPF como 000.000.000-00 se encontrado com 11 dígitos.
-6. Formate data_nascimento como DD/MM/AAAA se encontrada.
-7. Em "observacoes", faça um resumo objetivo e fiel da solicitação do cidadão/servidor (ou null se não houver contexto).
-8. Em "conflitos", liste eventuais dados conflitantes mencionados em mensagens diferentes (array vazio se não houver conflitos).
+6. Formate data_nascimento como DD/MM/AAAA se encontrada (reconheça DD/MM/AAAA, DD-MM-AAAA, DDMMAAAA de 8 dígitos e data por extenso). Se o cidadão digitou uma data com ano impossível/futuro (ex: 28022987 -> 28/02/2987), retorne null em data_nascimento e registre um aviso claro em "conflitos" informando o valor digitado para revisão humana.
+7. Em "observacoes", faça um resumo objetivo e fiel da solicitação do cidadão/servidor (ou null se o cidadão apenas enviou números sem texto explicativo).
+8. Em "conflitos", liste eventuais dados conflitantes ou com provável erro de digitação (ex: data impossível).
 
 Histórico da conversa:
 ${transcript || '(Sem mensagens)'}`;
@@ -296,10 +305,10 @@ Classifique em EXATAMENTE uma das opções: "Funcionário", "CLT", "CDHU" ou "Ou
 - "Outros": quando não houver elementos suficientes para enquadrar nas demais categorias (ex: horário de atendimento, protocolo geral, dúvidas gerais).
 Considere sempre o contexto completo da conversa, nunca uma palavra isolada fora de contexto.
 
-TAREFA 2 — EXTRAÇÃO DE DADOS CADASTRAIS (podem estar em mensagens separadas):
-- "numero_conta": número da conta CDHU/habitacional identificado pelo contexto (preserve zeros à esquerda; nunca confunda com telefone ${params.phone || ''} ou CPF). Retorne null se não encontrado.
+TAREFA 2 — EXTRAÇÃO DE DADOS CADASTRAIS (podem estar em uma única mensagem ou em mensagens separadas, inclusive apenas como números soltos):
+- "numero_conta": número da conta CDHU/habitacional (tipicamente 5 a 9 dígitos, ex: 1008763 ou 00123456; preserve zeros à esquerda; nunca confunda com telefone ${params.phone || ''} ou CPF). Quando o cidadão envia uma sequência de números soltos (conta 5-9 dígitos + CPF 11 dígitos + data 8 dígitos), reconheça o número de 5-9 dígitos como numero_conta. Retorne null se não encontrado.
 - "cpf": CPF com 11 dígitos formatado como 000.000.000-00 (reconheça tanto 123.456.789-00 quanto 12345678900). Nunca confunda com telefone. Retorne null se não encontrado.
-- "data_nascimento": data de nascimento formatada como DD/MM/AAAA (reconheça 15/04/1980, 15-04-1980, "15 de abril de 1980", etc.). Retorne null se não encontrada.
+- "data_nascimento": data de nascimento formatada como DD/MM/AAAA (reconheça 15/04/1980, 15-04-1980, 15041980 de 8 dígitos no formato DDMMAAAA e "15 de abril de 1980"). Retorne null se não encontrada ou se for data impossível/futura.
 
 Retorne APENAS um único objeto JSON válido, sem Markdown e sem explicações.
 

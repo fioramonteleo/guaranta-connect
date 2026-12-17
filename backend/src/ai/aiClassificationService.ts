@@ -48,6 +48,13 @@ export function normalizeDateToBr(raw?: string | null): string | null {
   if (!raw || !raw.trim()) return null;
   const trimmed = raw.trim();
 
+  // DDMMAAAA (8 dígitos sem separador, ex: 15041980)
+  const bareEight = /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed);
+  if (bareEight) {
+    const candidate = `${bareEight[1]}/${bareEight[2]}/${bareEight[3]}`;
+    return isValidPastOrTodayBrDate(candidate) ? candidate : null;
+  }
+
   // DD/MM/AAAA ou DD-MM-AAAA
   const slashOrDash = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(trimmed);
   if (slashOrDash) {

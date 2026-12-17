@@ -165,11 +165,18 @@ export function ContactCard({
         filledFields.push('Observações');
       }
 
+      const conflictNote =
+        data.conflitos && data.conflitos.length > 0
+          ? ` Atenção: ${data.conflitos.join(' ')}`
+          : '';
+
       if (filledFields.length > 0) {
         setIsDirty(true);
         setAiPreviewNotice(
-          `Preenchido automaticamente (${filledFields.join(', ')}). Revise e salve.`
+          `Preenchido automaticamente (${filledFields.join(', ')}). Revise e salve.${conflictNote}`
         );
+      } else if (conflictNote) {
+        setAiPreviewNotice(conflictNote.trim());
       } else {
         setAiPreviewNotice('Nenhum dado novo encontrado no histórico.');
       }

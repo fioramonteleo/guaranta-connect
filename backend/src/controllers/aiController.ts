@@ -122,6 +122,7 @@ export async function extractContactData(
           timestamp: m.timestamp,
         })),
         phone: conversation.contact.telefone,
+        category: conversation.contact.categoria,
       });
     } catch (err) {
       const msg =
