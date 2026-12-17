@@ -3,7 +3,6 @@ import path from 'path';
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
-  useMultiFileAuthState,
   WASocket,
   WAMessage,
 } from '@whiskeysockets/baileys';
@@ -17,6 +16,11 @@ import {
   IWhatsAppProvider,
   WhatsAppStatusSnapshot,
 } from './whatsappProvider';
+import {
+  clearPrismaSession,
+  hasStoredPrismaSession,
+  usePrismaAuthState,
+} from './prismaAuthState';
 
 class BaileysWhatsAppService implements IWhatsAppProvider {
   private sock: WASocket | null = null;
@@ -32,18 +36,14 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
   private reconnectAttempts = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private incomingHandler: ((msg: IncomingWhatsAppMessage) => Promise<void>) | null = null;
+  private cachedHasSession = false;
 
   public onIncomingMessage(handler: (msg: IncomingWhatsAppMessage) => Promise<void>): void {
     this.incomingHandler = handler;
   }
 
   public hasStoredSession(): boolean {
-    try {
-      const credsPath = path.join(env.whatsappAuthDir, 'creds.json');
-      return fs.existsSync(credsPath);
-    } catch {
-      return false;
-    }
+    return this.cachedHasSession;
   }
 
   public getStatus(): WhatsAppStatusSnapshot {
@@ -109,9 +109,9 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
 
     try {
       this.updateState('INITIALIZING', { qrCode: null, lastError: null });
-      fs.mkdirSync(env.whatsappAuthDir, { recursive: true });
 
-      const { state, saveCreds } = await useMultiFileAuthState(env.whatsappAuthDir);
+      const { state, saveCreds } = await usePrismaAuthState();
+      this.cachedHasSession = true;
       let version: [number, number, number] | undefined;
       try {
         const latest = await fetchLatestBaileysVersion();
@@ -184,7 +184,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
 
           if (isLoggedOut) {
             logger.warn('Sessão WhatsApp encerrada pelo dispositivo (loggedOut).');
-            this.clearAuthFiles();
+            void this.clearAuthFiles();
             this.connectedNumber = null;
             this.connectedName = null;
             this.updateState('DISCONNECTED', {
@@ -303,7 +303,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     this.clearReconnectTimer();
     this.cleanupSocket();
     this.isConnecting = false;
-    this.clearAuthFiles();
+    await this.clearAuthFiles();
     this.connectedNumber = null;
     this.connectedName = null;
     await this.connect();
@@ -326,7 +326,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     }
 
     if (clearSession) {
-      this.clearAuthFiles();
+      await this.clearAuthFiles();
     }
 
     this.connectedNumber = null;
@@ -335,13 +335,15 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     socketManager.emit('whatsapp:disconnected', this.getStatus());
   }
 
-  private clearAuthFiles(): void {
+  private async clearAuthFiles(): Promise<void> {
+    this.cachedHasSession = false;
     try {
+      await clearPrismaSession();
       if (fs.existsSync(env.whatsappAuthDir)) {
         fs.rmSync(env.whatsappAuthDir, { recursive: true, force: true });
       }
     } catch (err) {
-      logger.warn({ err }, 'Não foi possível limpar arquivos de sessão do WhatsApp');
+      logger.warn({ err }, 'Não foi possível limpar sessão do WhatsApp');
     }
   }
 
@@ -370,11 +372,19 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
         try {
           const results = await this.sock.onWhatsApp(targetJid);
           const match = results?.[0];
+          if (match && match.exists === false) {
+            throw new Error(
+              'Este número não possui conta ativa no WhatsApp (pode ser um contato de demonstração).'
+            );
+          }
           if (match?.exists && match.jid) {
             targetJid = match.jid;
           }
-        } catch {
-          // Segue com targetJid padrão se onWhatsApp não responder
+        } catch (err) {
+          if (err instanceof Error && err.message.includes('não possui conta ativa')) {
+            throw err;
+          }
+          // Segue com targetJid padrão se onWhatsApp falhar temporariamente
         }
       }
     }
@@ -386,8 +396,10 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
 
   public async tryAutoRestoreSession(): Promise<void> {
     if (env.nodeEnv === 'test') return;
-    if (this.hasStoredSession() || env.whatsappAutoInit) {
-      logger.info('Sessão WhatsApp encontrada localmente. Restaurando conexão...');
+    const exists = await hasStoredPrismaSession();
+    this.cachedHasSession = exists;
+    if (exists || env.whatsappAutoInit) {
+      logger.info('Sessão WhatsApp encontrada no banco de dados. Restaurando conexão...');
       await this.connect();
     }
   }

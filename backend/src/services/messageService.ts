@@ -167,7 +167,10 @@ export async function sendConversationMessage(params: {
     } catch (err) {
       logger.warn({ err }, 'Falha ao enviar mensagem pelo Baileys');
       finalStatus = 'FAILED';
-      deliveryNote = 'Falha no envio via WhatsApp. Mensagem salva no histórico local.';
+      deliveryNote =
+        err instanceof Error && err.message.includes('não possui conta ativa')
+          ? err.message
+          : 'Falha no envio via WhatsApp. Mensagem salva no histórico local.';
     }
   } else {
     // Modo local sem WhatsApp conectado: persiste como registrada localmente (SENT) para operação contínua

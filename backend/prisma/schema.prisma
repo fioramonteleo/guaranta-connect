@@ -165,3 +165,9 @@ model AuditLog {
   @@index([createdAt])
   @@index([entidade])
 }
+
+model WhatsAppSession {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
