@@ -5,7 +5,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 export const env = {
   port: Number(process.env.PORT || 4000),
-  host: process.env.HOST || '127.0.0.1',
+  host: process.env.HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'),
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production',
   databaseUrl: process.env.DATABASE_URL || 'file:./dev.db',

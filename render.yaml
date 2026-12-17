@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: guaranta-connect-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: COOKIE_NAME
+        value: guaranta_connect_session
+      - key: CORS_ORIGIN
+        value: https://guaranta-connect.vercel.app,http://localhost:3000
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WHATSAPP_AUTH_DIR
+        value: auth_info_baileys
+      - key: WHATSAPP_AUTO_INIT
+        value: "false"
+      - key: LGPD_RETENTION_DAYS
+        value: "365"
