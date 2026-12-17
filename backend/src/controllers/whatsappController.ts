@@ -4,12 +4,18 @@ import { AuthenticatedRequest } from '../types';
 import { recordAuditLog } from '../utils/audit';
 
 export async function getWhatsAppStatus(
-  _req: AuthenticatedRequest,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    res.json(whatsappService.getStatus());
+    const status = whatsappService.getStatus();
+    // Nunca expõe QR Code para usuários que não são ADMIN
+    if (req.user?.perfil !== 'ADMIN') {
+      res.json({ ...status, qrCode: null });
+      return;
+    }
+    res.json(status);
   } catch (err) {
     next(err);
   }

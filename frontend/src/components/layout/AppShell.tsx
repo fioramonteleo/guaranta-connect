@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Loader2, ServerOff, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Sidebar } from '@/components/sidebar/Sidebar';
+import { MessageNotifier } from '@/components/notifications/MessageNotifier';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, backendOffline, refreshSession } = useAuth();
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-slate-50">
+      <MessageNotifier />
       <Sidebar />
       <main className="flex min-w-0 flex-1 overflow-hidden pb-14 md:pb-0">
         {children}

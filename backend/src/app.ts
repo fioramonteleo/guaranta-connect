@@ -10,6 +10,7 @@ import apiRoutes from './routes';
 export function createApp() {
   const app = express();
 
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
   app.use(
@@ -17,6 +18,13 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
+
+  // Impede cache de dados pessoais (LGPD) em navegadores e proxies intermediários
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
 
   app.use(
     cors({

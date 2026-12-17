@@ -15,9 +15,9 @@ router.use(requireAuth);
 
 router.get('/categories', listCategories);
 router.get('/quick-replies', listQuickReplies);
-router.post('/quick-replies', createQuickReply);
-router.delete('/quick-replies/:id', deleteQuickReply);
-router.get('/audit-logs', requireRole('ADMIN', 'SUPERVISOR'), listAuditLogs);
+router.post('/quick-replies', requireRole('ADMIN'), createQuickReply);
+router.delete('/quick-replies/:id', requireRole('ADMIN'), deleteQuickReply);
+router.get('/audit-logs', requireRole('ADMIN'), listAuditLogs);
 router.post('/backup', requireRole('ADMIN'), triggerDatabaseBackup);
 
 export default router;

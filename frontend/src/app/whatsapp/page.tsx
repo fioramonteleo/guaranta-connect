@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Wifi,
@@ -19,6 +20,7 @@ import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { api, extractApiError } from '@/services/api';
 import { useSocket } from '@/contexts/SocketContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { WhatsAppConnectionState, WhatsAppStatus } from '@/types';
 import { formatPhone } from '@/utils/formatters';
 
@@ -64,6 +66,8 @@ const STATE_INFO: Record<
 };
 
 export default function WhatsAppConnectionPage() {
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
   const { socket } = useSocket();
   const [status, setStatus] = useState<WhatsAppStatus>({
     state: 'DISCONNECTED',
@@ -78,12 +82,18 @@ export default function WhatsAppConnectionPage() {
   const [actionBusy, setActionBusy] = useState(false);
 
   useEffect(() => {
+    if (authLoading || !user) return;
+    if (user.perfil !== 'ADMIN') {
+      toast.error('Acesso restrito a administradores.');
+      router.replace('/');
+      return;
+    }
     api
       .get<WhatsAppStatus>('/whatsapp/status')
       .then((res) => setStatus(res.data))
       .catch((err) => toast.error(extractApiError(err, 'Erro ao consultar status.')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [authLoading, user, router]);
 
   useEffect(() => {
     if (!socket) return;
@@ -163,6 +173,8 @@ export default function WhatsAppConnectionPage() {
   };
 
   const info = STATE_INFO[status.state];
+
+  if (user && user.perfil !== 'ADMIN') return null;
 
   return (
     <AppShell>

@@ -51,6 +51,9 @@ class SocketManager {
     this.io.on('connection', (socket: AuthenticatedSocket) => {
       logger.info({ userId: socket.user?.id, socketId: socket.id }, 'Cliente Socket.IO conectado');
       socket.join('global');
+      if (socket.user?.perfil === 'ADMIN') {
+        socket.join('admins');
+      }
 
       socket.on('conversation:join', (conversationId: string) => {
         if (typeof conversationId === 'string' && conversationId.trim()) {
@@ -75,6 +78,11 @@ class SocketManager {
   public emit(event: string, payload: unknown): void {
     if (!this.io) return;
     this.io.to('global').emit(event, payload);
+  }
+
+  public emitToAdmins(event: string, payload: unknown): void {
+    if (!this.io) return;
+    this.io.to('admins').emit(event, payload);
   }
 
   public emitToConversation(conversationId: string, event: string, payload: unknown): void {

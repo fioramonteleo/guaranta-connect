@@ -400,4 +400,38 @@ describe('Evolução Guarantã Connect — 14 Cenários Obrigatórios', () => {
     expect(content).not.toContain('Guaranta@2026');
     expect(content).not.toContain('admin@guaranta.sp.gov.br');
   });
+
+  it('Teste Segurança — ATENDENTE é bloqueado (403) em WhatsApp, IA admin, QuickReplies escrita, Auditoria e Cache-Control é no-store', async () => {
+    const waConnect = await request(app)
+      .post('/api/whatsapp/connect')
+      .set('Authorization', `Bearer ${atendenteToken}`);
+    expect(waConnect.status).toBe(403);
+
+    const waDisconnect = await request(app)
+      .post('/api/whatsapp/disconnect')
+      .set('Authorization', `Bearer ${atendenteToken}`);
+    expect(waDisconnect.status).toBe(403);
+
+    const qrCreate = await request(app)
+      .post('/api/settings/quick-replies')
+      .set('Authorization', `Bearer ${atendenteToken}`)
+      .send({ titulo: 'Hack', atalho: '/hack', conteudo: 'Teste' });
+    expect(qrCreate.status).toBe(403);
+
+    const audit = await request(app)
+      .get('/api/settings/audit-logs')
+      .set('Authorization', `Bearer ${atendenteToken}`);
+    expect(audit.status).toBe(403);
+
+    const aiStatus = await request(app)
+      .get('/api/ai/status')
+      .set('Authorization', `Bearer ${atendenteToken}`);
+    expect(aiStatus.status).toBe(403);
+
+    const convs = await request(app)
+      .get('/api/conversations?category=ALL')
+      .set('Authorization', `Bearer ${atendenteToken}`);
+    expect(convs.status).toBe(200);
+    expect(convs.headers['cache-control']).toContain('no-store');
+  });
 });

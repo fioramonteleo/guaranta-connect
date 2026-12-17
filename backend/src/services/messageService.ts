@@ -83,9 +83,16 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
     },
   });
 
-  socketManager.emit('message:new', { conversationId: conversation.id, message });
+  socketManager.emit('message:new', {
+    conversationId: conversation.id,
+    contactName: contact.nome,
+    contactCategory: contact.categoria,
+    message,
+  });
   socketManager.emitToConversation(conversation.id, 'message:new', {
     conversationId: conversation.id,
+    contactName: contact.nome,
+    contactCategory: contact.categoria,
     message,
   });
   socketManager.emit('conversation:updated', updatedConversation);

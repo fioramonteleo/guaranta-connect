@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Sparkles,
   CheckCircle2,
@@ -32,7 +33,8 @@ interface AiTestResult {
 }
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
 
   // IA Gemini
   const [aiStatus, setAiStatus] = useState<AiStatusInfo | null>(null);
@@ -53,6 +55,13 @@ export default function SettingsPage() {
   const [backingUp, setBackingUp] = useState(false);
 
   useEffect(() => {
+    if (authLoading || !user) return;
+    if (user.perfil !== 'ADMIN') {
+      toast.error('Acesso restrito a administradores.');
+      router.replace('/');
+      return;
+    }
+
     api
       .get<AiStatusInfo>('/ai/status')
       .then((res) => setAiStatus(res.data))
@@ -63,18 +72,16 @@ export default function SettingsPage() {
       .then((res) => setQuickReplies(res.data.quickReplies))
       .catch(() => {});
 
-    if (user?.perfil === 'ADMIN' || user?.perfil === 'SUPERVISOR') {
-      api
-        .get<{ logs: AuditLogItem[]; lgpdRetentionDays: number }>(
-          '/settings/audit-logs'
-        )
-        .then((res) => {
-          setAuditLogs(res.data.logs);
-          setRetentionDays(res.data.lgpdRetentionDays);
-        })
-        .catch(() => {});
-    }
-  }, [user?.perfil]);
+    api
+      .get<{ logs: AuditLogItem[]; lgpdRetentionDays: number }>(
+        '/settings/audit-logs'
+      )
+      .then((res) => {
+        setAuditLogs(res.data.logs);
+        setRetentionDays(res.data.lgpdRetentionDays);
+      })
+      .catch(() => {});
+  }, [authLoading, user, router]);
 
   const handleTestAi = async () => {
     setTestingAi(true);
@@ -150,6 +157,8 @@ export default function SettingsPage() {
       setBackingUp(false);
     }
   };
+
+  if (user && user.perfil !== 'ADMIN') return null;
 
   return (
     <AppShell>

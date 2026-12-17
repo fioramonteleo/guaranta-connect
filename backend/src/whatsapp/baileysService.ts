@@ -70,7 +70,9 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
       this.lastError = extra.lastError ?? null;
     }
     const snapshot = this.getStatus();
-    socketManager.emit('whatsapp:status', snapshot);
+    // Nunca envia QR Code para usuários comuns (sala global) — apenas para admins
+    socketManager.emit('whatsapp:status', { ...snapshot, qrCode: null });
+    socketManager.emitToAdmins('whatsapp:status', snapshot);
   }
 
   private clearReconnectTimer(): void {
@@ -146,7 +148,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
         if (qr) {
           this.isConnecting = false;
           this.updateState('WAITING_QR', { qrCode: qr, lastError: null });
-          socketManager.emit('whatsapp:qr', { qrCode: qr });
+          socketManager.emitToAdmins('whatsapp:qr', { qrCode: qr });
         }
 
         if (connection === 'connecting') {

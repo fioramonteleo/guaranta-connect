@@ -301,6 +301,10 @@ export function ConversationList({
             const cats = getContactCategories(conv.contact);
             const lastMsg = conv.messages?.[0];
             const hasUnread = conv.unreadCount > 0;
+            const isUnanswered =
+              lastMsg?.direcao === 'INBOUND' &&
+              conv.status !== 'RESOLVIDO' &&
+              conv.status !== 'ARQUIVADO';
 
             return (
               <button
@@ -308,7 +312,11 @@ export function ConversationList({
                 type="button"
                 onClick={() => onSelect(conv)}
                 className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors ${
-                  isSelected
+                  isUnanswered
+                    ? isSelected
+                      ? 'bg-red-100 border-l-[3px] border-l-red-600'
+                      : 'bg-red-50 hover:bg-red-100/80 border-l-[3px] border-l-red-500'
+                    : isSelected
                     ? 'bg-[#f0f2f5]'
                     : 'bg-white hover:bg-[#f5f6f6]'
                 }`}
@@ -318,15 +326,21 @@ export function ConversationList({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <span
-                      className={`truncate text-[14px] text-[#111b21] ${
-                        hasUnread ? 'font-semibold' : 'font-normal'
+                      className={`truncate text-[14px] ${
+                        isUnanswered
+                          ? 'font-semibold text-red-950'
+                          : hasUnread
+                          ? 'font-semibold text-[#111b21]'
+                          : 'font-normal text-[#111b21]'
                       }`}
                     >
                       {conv.contact.nome}
                     </span>
                     <span
                       className={`shrink-0 text-[11px] ${
-                        hasUnread
+                        isUnanswered
+                          ? 'font-medium text-red-700'
+                          : hasUnread
                           ? 'font-medium text-[#2563EB]'
                           : 'text-[#667781]'
                       }`}
@@ -338,7 +352,9 @@ export function ConversationList({
                   <div className="mt-0.5 flex items-center justify-between gap-2">
                     <p
                       className={`truncate text-[13px] ${
-                        hasUnread
+                        isUnanswered
+                          ? 'font-medium text-red-900/80'
+                          : hasUnread
                           ? 'font-medium text-[#3b4a54]'
                           : 'text-[#667781]'
                       }`}
@@ -349,7 +365,11 @@ export function ConversationList({
                     </p>
 
                     {hasUnread && (
-                      <span className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#2563EB] px-1 text-[10px] font-semibold text-white">
+                      <span
+                        className={`inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white ${
+                          isUnanswered ? 'bg-red-600' : 'bg-[#2563EB]'
+                        }`}
+                      >
                         {conv.unreadCount}
                       </span>
                     )}

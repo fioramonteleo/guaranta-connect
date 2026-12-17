@@ -62,6 +62,21 @@ export default function HomePage() {
   const activeConversationIdRef = useRef<string | null>(null);
   activeConversationIdRef.current = activeConversation?.id ?? null;
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (
+        window as unknown as { __gcActiveConversationId?: string | null }
+      ).__gcActiveConversationId = activeConversation?.id ?? null;
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        (
+          window as unknown as { __gcActiveConversationId?: string | null }
+        ).__gcActiveConversationId = null;
+      }
+    };
+  }, [activeConversation?.id]);
+
   const selectedCategoryRef = useRef<CategoryFilterOption | null>(null);
   selectedCategoryRef.current = selectedCategory;
 
@@ -299,6 +314,41 @@ export default function HomePage() {
       socket.off('contact:updated', onContactUpdated);
     };
   }, [socket]);
+
+  useEffect(() => {
+    const handleOpenById = async (conversationId: string) => {
+      try {
+        const res = await api.get<{ conversation: Conversation }>(
+          `/conversations/${conversationId}`
+        );
+        await handleSelectConversation(res.data.conversation);
+      } catch {
+        // ignore
+      }
+    };
+
+    const onCustomOpen = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ conversationId?: string }>).detail;
+      if (detail?.conversationId) {
+        void handleOpenById(detail.conversationId);
+      }
+    };
+
+    window.addEventListener('gc:open-conversation', onCustomOpen);
+
+    // Suporta abrir conversa vinda de notificação de outra página (?openConversation=...)
+    const params = new URLSearchParams(window.location.search);
+    const openConv = params.get('openConversation');
+    if (openConv) {
+      void handleOpenById(openConv);
+      window.history.replaceState({}, '', '/');
+    }
+
+    return () => {
+      window.removeEventListener('gc:open-conversation', onCustomOpen);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const activeId = activeConversation?.id;
