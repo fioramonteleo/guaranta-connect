@@ -15,12 +15,13 @@ export function verifyToken(token: string): AuthUserPayload {
 }
 
 export function extractTokenFromRequest(req: AuthenticatedRequest): string | null {
-  if (req.cookies && req.cookies[env.cookieName]) {
-    return req.cookies[env.cookieName];
-  }
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  if (req.cookies && req.cookies[env.cookieName]) {
+    return req.cookies[env.cookieName];
   }
   return null;
 }
