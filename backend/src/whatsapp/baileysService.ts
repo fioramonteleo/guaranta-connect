@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import makeWASocket, {
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   WASocket,
   WAMessage,
@@ -237,17 +238,48 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     }
   }
 
-  private extractTextContent(msg: WAMessage): string | null {
+  private extractMessageMeta(msg: WAMessage): {
+    content: string;
+    tipo: 'TEXT' | 'AUDIO' | 'IMAGE' | 'DOCUMENT';
+    mediaMimeType?: string | null;
+    mediaFileName?: string | null;
+    hasMedia: boolean;
+  } | null {
     const m = msg.message;
     if (!m) return null;
-    if (m.conversation) return m.conversation;
-    if (m.extendedTextMessage?.text) return m.extendedTextMessage.text;
-    if (m.imageMessage?.caption) return `[Imagem] ${m.imageMessage.caption}`;
-    if (m.imageMessage) return '[Imagem recebida]';
-    if (m.documentMessage?.fileName) return `[Documento] ${m.documentMessage.fileName}`;
-    if (m.audioMessage) return '[Áudio recebido]';
-    if (m.videoMessage?.caption) return `[Vídeo] ${m.videoMessage.caption}`;
-    if (m.videoMessage) return '[Vídeo recebido]';
+    if (m.conversation) return { content: m.conversation, tipo: 'TEXT', hasMedia: false };
+    if (m.extendedTextMessage?.text) {
+      return { content: m.extendedTextMessage.text, tipo: 'TEXT', hasMedia: false };
+    }
+    if (m.audioMessage) {
+      return {
+        content: '[Áudio recebido]',
+        tipo: 'AUDIO',
+        mediaMimeType: m.audioMessage.mimetype || 'audio/ogg; codecs=opus',
+        hasMedia: true,
+      };
+    }
+    if (m.imageMessage) {
+      return {
+        content: m.imageMessage.caption || '[Imagem recebida]',
+        tipo: 'IMAGE',
+        mediaMimeType: m.imageMessage.mimetype || 'image/jpeg',
+        hasMedia: true,
+      };
+    }
+    if (m.documentMessage) {
+      return {
+        content: m.documentMessage.fileName || '[Documento recebido]',
+        tipo: 'DOCUMENT',
+        mediaMimeType: m.documentMessage.mimetype || 'application/octet-stream',
+        mediaFileName: m.documentMessage.fileName || 'documento',
+        hasMedia: true,
+      };
+    }
+    if (m.videoMessage?.caption) {
+      return { content: `[Vídeo] ${m.videoMessage.caption}`, tipo: 'TEXT', hasMedia: false };
+    }
+    if (m.videoMessage) return { content: '[Vídeo recebido]', tipo: 'TEXT', hasMedia: false };
     return null;
   }
 
@@ -255,7 +287,6 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     try {
       if (!msg.key || msg.key.fromMe) return;
       const remoteJid = msg.key.remoteJid || '';
-      // Ignora grupos, transmissões e status
       if (
         !remoteJid ||
         remoteJid.endsWith('@g.us') ||
@@ -264,11 +295,9 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
         return;
       }
 
-      const content = this.extractTextContent(msg);
-      if (!content || !content.trim()) return;
+      const meta = this.extractMessageMeta(msg);
+      if (!meta || !meta.content.trim()) return;
 
-      // Suporte a WhatsApp LID (@lid): usa remoteJidAlt se disponível para obter o telefone real,
-      // preservando o remoteJid exato para responder sem falhas.
       const altJid = (msg.key as { remoteJidAlt?: string }).remoteJidAlt || '';
       const phoneSourceJid =
         remoteJid.endsWith('@lid') && altJid.endsWith('@s.whatsapp.net')
@@ -281,6 +310,29 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
       const preferredReplyJid =
         altJid.endsWith('@s.whatsapp.net') ? altJid : remoteJid;
 
+      let mediaUrl: string | null = null;
+      if (meta.hasMedia && this.sock) {
+        try {
+          const buffer = (await downloadMediaMessage(
+            msg,
+            'buffer',
+            {},
+            {
+              logger: pino({ level: 'silent' }),
+              reuploadRequest: this.sock.updateMediaMessage,
+            }
+          )) as Buffer;
+
+          // Limite de 4 MB para manter o banco leve e rápido
+          if (buffer && buffer.length > 0 && buffer.length <= 4 * 1024 * 1024) {
+            const mime = (meta.mediaMimeType || 'application/octet-stream').split(';')[0];
+            mediaUrl = `data:${mime};base64,${buffer.toString('base64')}`;
+          }
+        } catch (mediaErr) {
+          logger.warn({ err: mediaErr }, 'Não foi possível baixar mídia recebida do WhatsApp');
+        }
+      }
+
       const whatsappMessageId = msg.key.id || `wa-${Date.now()}-${Math.random()}`;
       const tsSeconds = Number(msg.messageTimestamp || Math.floor(Date.now() / 1000));
 
@@ -290,7 +342,11 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
           phone,
           whatsappJid: preferredReplyJid,
           pushName: msg.pushName || null,
-          content: content.trim(),
+          content: meta.content.trim(),
+          tipo: meta.tipo,
+          mediaUrl,
+          mediaMimeType: meta.mediaMimeType ?? null,
+          mediaFileName: meta.mediaFileName ?? null,
           timestamp: new Date(tsSeconds * 1000),
         });
       }
@@ -348,21 +404,12 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
     }
   }
 
-  public async sendTextMessage(
-    phone: string,
-    text: string,
-    whatsappJid?: string | null
-  ): Promise<{ whatsappMessageId: string }> {
+  private async resolveTargetJid(phone: string, whatsappJid?: string | null): Promise<string> {
     if (!this.sock || this.state !== 'CONNECTED') {
       throw new Error('WhatsApp não está conectado no momento.');
     }
 
     const digits = phone.replace(/\D/g, '');
-
-    // Define o JID correto:
-    // 1. Se temos o whatsappJid salvo (@lid ou @s.whatsapp.net), usa diretamente.
-    // 2. Se o número tem 14+ dígitos (padrão WhatsApp LID), envia para @lid.
-    // 3. Caso contrário, resolve via onWhatsApp ou usa @s.whatsapp.net.
     let targetJid =
       whatsappJid && whatsappJid.includes('@')
         ? whatsappJid
@@ -390,12 +437,59 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
           if (err instanceof Error && err.message.includes('não possui conta ativa')) {
             throw err;
           }
-          // Segue com targetJid padrão se onWhatsApp falhar temporariamente
         }
       }
     }
 
-    const sent = await this.sock.sendMessage(targetJid, { text });
+    return targetJid;
+  }
+
+  public async sendTextMessage(
+    phone: string,
+    text: string,
+    whatsappJid?: string | null
+  ): Promise<{ whatsappMessageId: string }> {
+    const targetJid = await this.resolveTargetJid(phone, whatsappJid);
+    const sent = await this.sock!.sendMessage(targetJid, { text });
+    const whatsappMessageId = sent?.key?.id || `local-${Date.now()}`;
+    return { whatsappMessageId };
+  }
+
+  public async sendMediaMessage(params: {
+    phone: string;
+    whatsappJid?: string | null;
+    tipo: 'AUDIO' | 'IMAGE' | 'DOCUMENT';
+    mediaUrl: string;
+    mediaMimeType?: string | null;
+    mediaFileName?: string | null;
+    caption?: string;
+  }): Promise<{ whatsappMessageId: string }> {
+    const targetJid = await this.resolveTargetJid(params.phone, params.whatsappJid);
+    const base64Part = params.mediaUrl.includes(',')
+      ? params.mediaUrl.split(',')[1]
+      : params.mediaUrl;
+    const buffer = Buffer.from(base64Part, 'base64');
+
+    let sent;
+    if (params.tipo === 'AUDIO') {
+      sent = await this.sock!.sendMessage(targetJid, {
+        audio: buffer,
+        mimetype: params.mediaMimeType || 'audio/ogg; codecs=opus',
+        ptt: true,
+      });
+    } else if (params.tipo === 'IMAGE') {
+      sent = await this.sock!.sendMessage(targetJid, {
+        image: buffer,
+        caption: params.caption && params.caption !== '[Imagem recebida]' ? params.caption : undefined,
+      });
+    } else {
+      sent = await this.sock!.sendMessage(targetJid, {
+        document: buffer,
+        mimetype: params.mediaMimeType || 'application/octet-stream',
+        fileName: params.mediaFileName || 'documento',
+      });
+    }
+
     const whatsappMessageId = sent?.key?.id || `local-${Date.now()}`;
     return { whatsappMessageId };
   }

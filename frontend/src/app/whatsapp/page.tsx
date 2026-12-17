@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
-import { api, extractApiError } from '@/services/api';
+import { whatsappApi, extractApiError } from '@/services/api';
 import { useSocket } from '@/contexts/SocketContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { WhatsAppConnectionState, WhatsAppStatus } from '@/types';
@@ -88,7 +88,7 @@ export default function WhatsAppConnectionPage() {
       router.replace('/');
       return;
     }
-    api
+    whatsappApi
       .get<WhatsAppStatus>('/whatsapp/status')
       .then((res) => setStatus(res.data))
       .catch((err) => toast.error(extractApiError(err, 'Erro ao consultar status.')))
@@ -129,7 +129,7 @@ export default function WhatsAppConnectionPage() {
   const handleConnect = async () => {
     setActionBusy(true);
     try {
-      const res = await api.post<{ status: WhatsAppStatus }>('/whatsapp/connect');
+      const res = await whatsappApi.post<{ status: WhatsAppStatus }>('/whatsapp/connect');
       setStatus(res.data.status);
       toast.info('Inicializando conexão com o WhatsApp...');
     } catch (err) {
@@ -147,7 +147,7 @@ export default function WhatsAppConnectionPage() {
 
     setActionBusy(true);
     try {
-      const res = await api.post<{ status: WhatsAppStatus }>('/whatsapp/disconnect', {
+      const res = await whatsappApi.post<{ status: WhatsAppStatus }>('/whatsapp/disconnect', {
         clearSession: true,
       });
       setStatus(res.data.status);
@@ -162,7 +162,7 @@ export default function WhatsAppConnectionPage() {
   const handleRefreshQr = async () => {
     setActionBusy(true);
     try {
-      const res = await api.post<{ status: WhatsAppStatus }>('/whatsapp/refresh-qr');
+      const res = await whatsappApi.post<{ status: WhatsAppStatus }>('/whatsapp/refresh-qr');
       setStatus(res.data.status);
       toast.info('Gerando novo QR Code...');
     } catch (err) {

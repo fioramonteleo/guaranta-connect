@@ -18,6 +18,7 @@ let createdContactId: string | null = null;
 describe('Guarantã Connect — API, Banco SQLite, Segurança, IA e Socket.IO', () => {
   beforeAll(async () => {
     await prisma.$connect();
+    await prisma.contact.deleteMany({ where: { telefone: '5514998887766' } });
     server = http.createServer(app);
     socketManager.init(server);
     await new Promise<void>((resolve) => {

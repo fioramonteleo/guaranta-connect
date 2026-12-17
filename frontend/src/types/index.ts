@@ -84,6 +84,9 @@ export interface Message {
   whatsappMessageId: string | null;
   conteudo: string;
   tipo: string;
+  mediaUrl?: string | null;
+  mediaMimeType?: string | null;
+  mediaFileName?: string | null;
   direcao: 'INBOUND' | 'OUTBOUND' | 'SYSTEM';
   status: 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
   timestamp: string;

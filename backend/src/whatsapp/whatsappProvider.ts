@@ -16,6 +16,10 @@ export interface IncomingWhatsAppMessage {
   whatsappJid: string;
   pushName: string | null;
   content: string;
+  tipo?: 'TEXT' | 'AUDIO' | 'IMAGE' | 'DOCUMENT';
+  mediaUrl?: string | null;
+  mediaMimeType?: string | null;
+  mediaFileName?: string | null;
   timestamp: Date;
 }
 
@@ -29,5 +33,14 @@ export interface IWhatsAppProvider {
     text: string,
     whatsappJid?: string | null
   ): Promise<{ whatsappMessageId: string }>;
+  sendMediaMessage(params: {
+    phone: string;
+    whatsappJid?: string | null;
+    tipo: 'AUDIO' | 'IMAGE' | 'DOCUMENT';
+    mediaUrl: string;
+    mediaMimeType?: string | null;
+    mediaFileName?: string | null;
+    caption?: string;
+  }): Promise<{ whatsappMessageId: string }>;
   onIncomingMessage(handler: (msg: IncomingWhatsAppMessage) => Promise<void>): void;
 }

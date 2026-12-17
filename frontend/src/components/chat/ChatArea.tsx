@@ -18,6 +18,11 @@ import {
   Mail,
   MessageSquare,
   Wand2,
+  Forward,
+  Copy,
+  FileText,
+  X,
+  Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -45,6 +50,7 @@ interface ChatAreaProps {
   loadingMore: boolean;
   onLoadMore: () => void;
   onSendMessage: (content: string) => Promise<void>;
+  onForwardMessage: (messageId: string, targetConversationId: string) => Promise<void>;
   onCategoriesChange: (contactId: string, categorias: ContactCategory[]) => Promise<void>;
   onStatusChange: (conversationId: string, status: ConversationStatus) => Promise<void>;
   onMarkUnread: (conversationId: string) => Promise<void>;
@@ -63,6 +69,7 @@ export function ChatArea({
   loadingMore,
   onLoadMore,
   onSendMessage,
+  onForwardMessage,
   onCategoriesChange,
   onStatusChange,
   onMarkUnread,
@@ -78,6 +85,40 @@ export function ChatArea({
   const [menuOpen, setMenuOpen] = useState(false);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [quickRepliesOpen, setQuickRepliesOpen] = useState(false);
+
+  // Estado do modal de encaminhamento
+  const [forwardingMsg, setForwardingMsg] = useState<Message | null>(null);
+  const [forwardTargets, setForwardTargets] = useState<Conversation[]>([]);
+  const [forwardSearch, setForwardSearch] = useState('');
+  const [loadingTargets, setLoadingTargets] = useState(false);
+  const [forwardingToId, setForwardingToId] = useState<string | null>(null);
+
+  const openForwardModal = async (msg: Message) => {
+    setForwardingMsg(msg);
+    setForwardSearch('');
+    setLoadingTargets(true);
+    try {
+      const res = await api.get<{ conversations: Conversation[] }>('/conversations', {
+        params: { category: 'ALL' },
+      });
+      setForwardTargets(res.data.conversations);
+    } catch {
+      toast.error('Erro ao carregar lista de contatos para encaminhamento.');
+    } finally {
+      setLoadingTargets(false);
+    }
+  };
+
+  const handleConfirmForward = async (targetConvId: string) => {
+    if (!forwardingMsg || forwardingToId) return;
+    setForwardingToId(targetConvId);
+    try {
+      await onForwardMessage(forwardingMsg.id, targetConvId);
+      setForwardingMsg(null);
+    } finally {
+      setForwardingToId(null);
+    }
+  };
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -423,8 +464,34 @@ export function ChatArea({
                   </div>
                 ) : (
                   <div
-                    className={`flex ${isOutbound ? 'justify-end' : 'justify-start'}`}
+                    className={`group flex items-center gap-1.5 ${
+                      isOutbound ? 'justify-end' : 'justify-start'
+                    }`}
                   >
+                    {isOutbound && !msg.id.startsWith('client-') && (
+                      <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => void openForwardModal(msg)}
+                          title="Encaminhar mensagem"
+                          className="rounded p-1 text-[#54656f] hover:bg-white/80 hover:text-[#111b21]"
+                        >
+                          <Forward className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(msg.conteudo);
+                            toast.success('Mensagem copiada.');
+                          }}
+                          title="Copiar mensagem"
+                          className="rounded p-1 text-[#54656f] hover:bg-white/80 hover:text-[#111b21]"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+
                     <div
                       className={`max-w-[82%] sm:max-w-[65%] rounded-md px-3 py-1.5 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
                         isFailed
@@ -434,9 +501,52 @@ export function ChatArea({
                           : 'bg-white text-[#111b21]'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words text-[14px] leading-[19px]">
-                        {msg.conteudo}
-                      </p>
+                      {msg.tipo === 'AUDIO' && msg.mediaUrl ? (
+                        <div className="py-1">
+                          <audio
+                            controls
+                            preload="metadata"
+                            src={msg.mediaUrl}
+                            className="h-9 w-60 max-w-full"
+                          />
+                        </div>
+                      ) : msg.tipo === 'IMAGE' && msg.mediaUrl ? (
+                        <div className="space-y-1.5">
+                          <a
+                            href={msg.mediaUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={msg.mediaUrl}
+                              alt="Imagem recebida"
+                              className="max-h-64 max-w-full rounded object-contain"
+                            />
+                          </a>
+                          {msg.conteudo && msg.conteudo !== '[Imagem recebida]' && (
+                            <p className="whitespace-pre-wrap break-words text-[14px] leading-[19px]">
+                              {msg.conteudo}
+                            </p>
+                          )}
+                        </div>
+                      ) : msg.tipo === 'DOCUMENT' && msg.mediaUrl ? (
+                        <a
+                          href={msg.mediaUrl}
+                          download={msg.mediaFileName || 'documento'}
+                          className="flex items-center gap-2 rounded bg-black/5 px-2.5 py-2 text-xs font-medium text-[#111b21] hover:bg-black/10"
+                        >
+                          <FileText className="h-4 w-4 shrink-0 text-[#54656f]" />
+                          <span className="truncate">
+                            {msg.mediaFileName || msg.conteudo}
+                          </span>
+                        </a>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-[14px] leading-[19px]">
+                          {msg.conteudo}
+                        </p>
+                      )}
                       <div className="mt-0.5 flex items-center justify-end gap-1 text-[10.5px] text-[#667781]">
                         <span>{formatShortTime(msg.timestamp)}</span>
                         {isOutbound && (
@@ -461,6 +571,30 @@ export function ChatArea({
                         )}
                       </div>
                     </div>
+
+                    {!isOutbound && (
+                      <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => void openForwardModal(msg)}
+                          title="Encaminhar mensagem"
+                          className="rounded p-1 text-[#54656f] hover:bg-white/80 hover:text-[#111b21]"
+                        >
+                          <Forward className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(msg.conteudo);
+                            toast.success('Mensagem copiada.');
+                          }}
+                          title="Copiar mensagem"
+                          className="rounded p-1 text-[#54656f] hover:bg-white/80 hover:text-[#111b21]"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </React.Fragment>
@@ -571,6 +705,83 @@ export function ChatArea({
           </button>
         </div>
       </div>
+
+      {/* Modal de Encaminhamento */}
+      {forwardingMsg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4">
+          <div className="flex max-h-[80vh] w-full max-w-md flex-col rounded border border-[#d1d7db] bg-white shadow-lg">
+            <div className="flex items-center justify-between border-b border-[#e9edef] bg-[#f0f2f5] px-4 py-3">
+              <span className="text-sm font-medium text-[#111b21]">
+                Encaminhar mensagem
+              </span>
+              <button
+                type="button"
+                onClick={() => setForwardingMsg(null)}
+                className="rounded p-1 text-[#54656f] hover:bg-[#e4e7ea]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="border-b border-[#e9edef] px-4 py-2.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#54656f]" />
+                <input
+                  type="text"
+                  value={forwardSearch}
+                  onChange={(e) => setForwardSearch(e.target.value)}
+                  placeholder="Buscar contato de destino..."
+                  className="w-full rounded bg-[#f0f2f5] py-1.5 pl-8 pr-3 text-xs text-[#111b21] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2563EB]"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-[#e9edef]">
+              {loadingTargets ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#54656f]" />
+                </div>
+              ) : (
+                forwardTargets
+                  .filter((c) => {
+                    const q = forwardSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      c.contact.nome.toLowerCase().includes(q) ||
+                      c.contact.telefone.includes(q)
+                    );
+                  })
+                  .map((target) => (
+                    <button
+                      key={target.id}
+                      type="button"
+                      disabled={Boolean(forwardingToId)}
+                      onClick={() => void handleConfirmForward(target.id)}
+                      className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-[#f5f6f6] disabled:opacity-50"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <DefaultContactAvatar size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-[#111b21]">
+                            {target.contact.nome}
+                          </p>
+                          <p className="truncate text-xs text-[#667781]">
+                            {formatPhone(target.contact.telefone)}
+                          </p>
+                        </div>
+                      </div>
+                      {forwardingToId === target.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
+                      ) : (
+                        <Forward className="h-4 w-4 text-[#54656f]" />
+                      )}
+                    </button>
+                  ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

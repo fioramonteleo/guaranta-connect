@@ -6,7 +6,10 @@ import {
 } from '../validators/schemas';
 import { AppError } from '../middlewares/errorHandler';
 import { AuthenticatedRequest } from '../types';
-import { sendConversationMessage } from '../services/messageService';
+import {
+  forwardConversationMessage,
+  sendConversationMessage,
+} from '../services/messageService';
 import { socketManager } from '../sockets/socketManager';
 import { recordAuditLog } from '../utils/audit';
 
@@ -311,6 +314,38 @@ export async function markConversationUnread(
     socketManager.emit('conversation:unread', { conversationId: id, unreadCount: nextUnread });
     res.json({ conversation: updated });
   } catch (err) {
+    next(err);
+  }
+}
+
+export async function forwardMessage(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const targetConversationId = String(req.params.id);
+    const messageId =
+      typeof req.body?.messageId === 'string' ? req.body.messageId.trim() : '';
+
+    if (!messageId) {
+      throw new AppError('messageId é obrigatório para encaminhar.', 400);
+    }
+
+    const result = await forwardConversationMessage({
+      messageId,
+      targetConversationId,
+      userId: req.user?.id,
+    });
+
+    res.status(201).json(result);
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('não encontrada'))
+    ) {
+      return next(new AppError(err.message, 404));
+    }
     next(err);
   }
 }

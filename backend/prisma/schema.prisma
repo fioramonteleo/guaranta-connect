@@ -116,6 +116,9 @@ model Message {
   whatsappMessageId String?      @unique
   conteudo          String
   tipo              String       @default("TEXT") // TEXT | SYSTEM | IMAGE | DOCUMENT | AUDIO
+  mediaUrl          String?
+  mediaMimeType     String?
+  mediaFileName     String?
   direcao           String       // INBOUND | OUTBOUND | SYSTEM
   status            String       @default("SENT") // PENDING | SENT | DELIVERED | READ | FAILED
   timestamp         DateTime     @default(now())

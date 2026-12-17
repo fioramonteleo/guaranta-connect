@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
-import { api, extractApiError } from '@/services/api';
+import { api, whatsappApi, extractApiError } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { AuditLogItem, ContactCategory, QuickReply } from '@/types';
 
@@ -147,7 +147,7 @@ export default function SettingsPage() {
   const handleBackup = async () => {
     setBackingUp(true);
     try {
-      const res = await api.post<{ filename: string; message: string }>(
+      const res = await whatsappApi.post<{ filename: string; message: string }>(
         '/settings/backup'
       );
       toast.success(`${res.data.message} (${res.data.filename})`);

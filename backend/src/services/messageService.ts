@@ -73,7 +73,10 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
       conversationId: conversation.id,
       whatsappMessageId: incoming.whatsappMessageId,
       conteudo: incoming.content,
-      tipo: 'TEXT',
+      tipo: incoming.tipo || 'TEXT',
+      mediaUrl: incoming.mediaUrl ?? null,
+      mediaMimeType: incoming.mediaMimeType ?? null,
+      mediaFileName: incoming.mediaFileName ?? null,
       direcao: 'INBOUND',
       status: 'DELIVERED',
       timestamp: incoming.timestamp,
@@ -207,6 +210,122 @@ export async function sendConversationMessage(params: {
   socketManager.emit(eventName, { conversationId: conversation.id, message });
   socketManager.emitToConversation(conversation.id, eventName, {
     conversationId: conversation.id,
+    message,
+  });
+  socketManager.emit('conversation:updated', updatedConversation);
+
+  return { message, whatsappDelivered, deliveryNote };
+}
+
+export async function forwardConversationMessage(params: {
+  messageId: string;
+  targetConversationId: string;
+  userId?: string;
+}) {
+  const sourceMsg = await prisma.message.findUnique({
+    where: { id: params.messageId },
+  });
+  if (!sourceMsg) {
+    throw new Error('Mensagem original não encontrada.');
+  }
+
+  const targetConv = await prisma.conversation.findUnique({
+    where: { id: params.targetConversationId },
+    include: { contact: true },
+  });
+  if (!targetConv) {
+    throw new Error('Conversa de destino não encontrada.');
+  }
+
+  const now = new Date();
+  const isMedia =
+    Boolean(sourceMsg.mediaUrl) &&
+    (sourceMsg.tipo === 'AUDIO' ||
+      sourceMsg.tipo === 'IMAGE' ||
+      sourceMsg.tipo === 'DOCUMENT');
+
+  const initialMsg = await prisma.message.create({
+    data: {
+      conversationId: targetConv.id,
+      conteudo: sourceMsg.conteudo,
+      tipo: sourceMsg.tipo,
+      mediaUrl: sourceMsg.mediaUrl,
+      mediaMimeType: sourceMsg.mediaMimeType,
+      mediaFileName: sourceMsg.mediaFileName,
+      direcao: 'OUTBOUND',
+      status: 'PENDING',
+      timestamp: now,
+    },
+  });
+
+  let finalStatus: 'SENT' | 'FAILED' = 'SENT';
+  let whatsappMessageId: string | null = null;
+  let whatsappDelivered = false;
+  let deliveryNote: string | null = null;
+
+  const waStatus = whatsappService.getStatus();
+  if (waStatus.state === 'CONNECTED') {
+    try {
+      if (isMedia && sourceMsg.mediaUrl) {
+        const sent = await whatsappService.sendMediaMessage({
+          phone: targetConv.contact.telefone,
+          whatsappJid: targetConv.contact.whatsappJid,
+          tipo: sourceMsg.tipo as 'AUDIO' | 'IMAGE' | 'DOCUMENT',
+          mediaUrl: sourceMsg.mediaUrl,
+          mediaMimeType: sourceMsg.mediaMimeType,
+          mediaFileName: sourceMsg.mediaFileName,
+          caption: sourceMsg.conteudo,
+        });
+        whatsappMessageId = sent.whatsappMessageId;
+      } else {
+        const sent = await whatsappService.sendTextMessage(
+          targetConv.contact.telefone,
+          sourceMsg.conteudo,
+          targetConv.contact.whatsappJid
+        );
+        whatsappMessageId = sent.whatsappMessageId;
+      }
+      finalStatus = 'SENT';
+      whatsappDelivered = true;
+    } catch (err) {
+      logger.warn({ err }, 'Falha ao encaminhar mensagem pelo Baileys');
+      finalStatus = 'FAILED';
+      deliveryNote =
+        err instanceof Error && err.message.includes('não possui conta ativa')
+          ? err.message
+          : 'Falha ao encaminhar via WhatsApp. Salvo no histórico local.';
+    }
+  } else {
+    finalStatus = 'SENT';
+    deliveryNote = 'WhatsApp desconectado: encaminhamento registrado no histórico local.';
+  }
+
+  const message = await prisma.message.update({
+    where: { id: initialMsg.id },
+    data: {
+      status: finalStatus,
+      whatsappMessageId: whatsappMessageId || `local-${initialMsg.id}`,
+    },
+  });
+
+  const updatedConversation = await prisma.conversation.update({
+    where: { id: targetConv.id },
+    data: {
+      lastMessageAt: now,
+      status: targetConv.status === 'ABERTO' ? 'EM_ATENDIMENTO' : targetConv.status,
+      assignedUserId: targetConv.assignedUserId ?? params.userId ?? null,
+    },
+    include: {
+      contact: true,
+      assignedUser: { select: { id: true, nome: true, email: true, perfil: true } },
+      messages: { orderBy: { timestamp: 'desc' }, take: 1 },
+    },
+  });
+
+  const eventName = finalStatus === 'FAILED' ? 'message:failed' : 'message:sent';
+  socketManager.emit(eventName, { conversationId: targetConv.id, message });
+  socketManager.emitToConversation(targetConv.id, eventName, {
+    conversationId: targetConv.id,
     message,
   });
   socketManager.emit('conversation:updated', updatedConversation);

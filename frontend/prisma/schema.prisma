@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  nome          String
+  username      String?        @unique
+  email         String?        @unique
+  senha_hash    String
+  perfil        String         @default("ATENDENTE")
+  ativo         Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  conversations Conversation[] @relation("AssignedUser")
+  auditLogs     AuditLog[]
+
+  @@index([username])
+  @@index([email])
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  nome      String    @unique
+  cor       String
+  descricao String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  contacts  Contact[]
+}
+
+model Contact {
+  id              String              @id @default(cuid())
+  nome            String
+  telefone        String              @unique
+  whatsappJid     String?
+  categoria       String              @default("OUTROS")
+  categorias      String              @default("[]")
+  categoriaOrigem String              @default("AUTO")
+  categoriaManual Boolean             @default(false)
+  categoryId      String?
+  cpf             String?
+  numeroConta     String?
+  dataNascimento  String?
+  matricula       String?
+  setor           String?
+  observacoes     String?
+  arquivado       Boolean             @default(false)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  categoryRef     Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  conversations   Conversation[]
+  divergences     ContactDivergence[]
+
+  @@index([nome])
+  @@index([telefone])
+  @@index([categoria])
+  @@index([cpf])
+  @@index([numeroConta])
+  @@index([matricula])
+}
+
+model Conversation {
+  id              String              @id @default(cuid())
+  contactId       String              @unique
+  status          String              @default("ABERTO")
+  unreadCount     Int                 @default(0)
+  lastMessageAt   DateTime            @default(now())
+  lastAiCheckedAt DateTime?           @map("last_ai_checked_at")
+  assignedUserId  String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  contact         Contact             @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedUser    User?               @relation("AssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  messages        Message[]
+  aiInteractions  AiInteraction[]
+  divergences     ContactDivergence[]
+
+  @@index([status])
+  @@index([lastMessageAt])
+  @@index([lastAiCheckedAt])
+  @@index([assignedUserId])
+}
+
+model ContactDivergence {
+  id             String       @id @default(cuid())
+  contactId      String
+  conversationId String
+  campo          String
+  valorAtual     String
+  valorSugerido  String
+  status         String       @default("PENDENTE")
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+
+  contact        Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([contactId, status])
+  @@index([conversationId])
+}
+
+model Message {
+  id                String       @id @default(cuid())
+  conversationId    String
+  whatsappMessageId String?      @unique
+  conteudo          String
+  tipo              String       @default("TEXT")
+  mediaUrl          String?
+  mediaMimeType     String?
+  mediaFileName     String?
+  direcao           String
+  status            String       @default("SENT")
+  timestamp         DateTime     @default(now())
+  createdAt         DateTime     @default(now())
+
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, timestamp])
+  @@index([whatsappMessageId])
+}
+
+model AiInteraction {
+  id             String       @id @default(cuid())
+  conversationId String
+  tipo           String
+  resultado      String
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+model QuickReply {
+  id        String   @id @default(cuid())
+  titulo    String   @unique
+  atalho    String   @unique
+  categoria String?
+  conteudo  String
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  acao       String
+  entidade   String
+  entidadeId String?
+  detalhes   String?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entidade])
+}
+
+model WhatsAppSession {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

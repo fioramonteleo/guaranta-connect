@@ -8,7 +8,7 @@ import { ConversationList } from '@/components/chat/ConversationList';
 import { ChatArea } from '@/components/chat/ChatArea';
 import { ContactCard } from '@/components/contacts/ContactCard';
 import { NewContactModal } from '@/components/contacts/NewContactModal';
-import { api, extractApiError } from '@/services/api';
+import { api, whatsappApi, extractApiError } from '@/services/api';
 import { useSocket } from '@/contexts/SocketContext';
 import { getContactCategories } from '@/utils/formatters';
 import {
@@ -380,7 +380,7 @@ export default function HomePage() {
     setMessages((prev) => [...prev, optimisticMsg]);
 
     try {
-      const res = await api.post<{
+      const res = await whatsappApi.post<{
         message: Message;
         whatsappDelivered: boolean;
         deliveryNote?: string | null;
@@ -411,6 +411,30 @@ export default function HomePage() {
         )
       );
       toast.error(extractApiError(err, 'Erro ao enviar mensagem.'));
+      throw err;
+    }
+  };
+
+  const handleForwardMessage = async (
+    messageId: string,
+    targetConversationId: string
+  ) => {
+    try {
+      const res = await whatsappApi.post<{
+        message: Message;
+        whatsappDelivered: boolean;
+        deliveryNote?: string | null;
+      }>(`/conversations/${targetConversationId}/forward`, { messageId });
+
+      if (res.data.message.status === 'FAILED') {
+        toast.error(res.data.deliveryNote || 'Falha ao encaminhar via WhatsApp.');
+      } else if (!res.data.whatsappDelivered && res.data.deliveryNote) {
+        toast.info(res.data.deliveryNote);
+      } else {
+        toast.success('Mensagem encaminhada com sucesso.');
+      }
+    } catch (err) {
+      toast.error(extractApiError(err, 'Erro ao encaminhar mensagem.'));
       throw err;
     }
   };
@@ -588,6 +612,7 @@ export default function HomePage() {
             loadingMore={loadingMore}
             onLoadMore={() => void handleLoadMoreMessages()}
             onSendMessage={handleSendMessage}
+            onForwardMessage={handleForwardMessage}
             onCategoriesChange={handleCategoriesChange}
             onStatusChange={handleStatusChange}
             onMarkUnread={handleMarkUnread}
