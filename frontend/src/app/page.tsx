@@ -33,13 +33,14 @@ export default function HomePage() {
   const { socket } = useSocket();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loadingConversations, setLoadingConversations] = useState(true);
+  const [loadingConversations, setLoadingConversations] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  // Começa nulo: exibe apenas os botões de categorias até o usuário clicar em uma
   const [selectedCategory, setSelectedCategory] =
-    useState<CategoryFilterOption>('ALL');
+    useState<CategoryFilterOption | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
   // Mantém a conversa aberta separadamente para que trocar filtro na barra lateral não quebre o chat aberto
@@ -59,7 +60,7 @@ export default function HomePage() {
   const activeConversationIdRef = useRef<string | null>(null);
   activeConversationIdRef.current = activeConversation?.id ?? null;
 
-  const selectedCategoryRef = useRef<CategoryFilterOption>('ALL');
+  const selectedCategoryRef = useRef<CategoryFilterOption | null>(null);
   selectedCategoryRef.current = selectedCategory;
 
   const showArchivedRef = useRef<boolean>(false);
@@ -121,8 +122,15 @@ export default function HomePage() {
     []
   );
 
-  // Carrega imediatamente quando muda categoria, busca (debounced) ou arquivadas
+  // Só busca conversas DEPOIS que o usuário clicar em uma categoria
   useEffect(() => {
+    if (!selectedCategory) {
+      abortControllerRef.current?.abort();
+      setConversations([]);
+      setLoadError(null);
+      setLoadingConversations(false);
+      return;
+    }
     void fetchConversations(selectedCategory, debouncedSearch, showArchived);
   }, [selectedCategory, debouncedSearch, showArchived, fetchConversations]);
 
@@ -230,6 +238,8 @@ export default function HomePage() {
       }
 
       const activeCat = selectedCategoryRef.current;
+      if (!activeCat) return;
+
       const isArchived = showArchivedRef.current;
       const matchesArchive = isArchived
         ? updated.status === 'ARQUIVADO'
@@ -261,6 +271,7 @@ export default function HomePage() {
       );
 
       const activeCat = selectedCategoryRef.current;
+      if (!activeCat) return;
       setConversations((prev) =>
         prev
           .map((c) =>
@@ -346,7 +357,9 @@ export default function HomePage() {
             c.contactId === contactId ? { ...c, contact: res.data.contact } : c
           )
           .filter((c) =>
-            matchesActiveCategory(c.contact.categoria, selectedCategory)
+            selectedCategory
+              ? matchesActiveCategory(c.contact.categoria, selectedCategory)
+              : false
           )
       );
       toast.success('Categoria atualizada.');
@@ -434,7 +447,10 @@ export default function HomePage() {
     setActiveConversation(newConv);
     setMessages([]);
     setContactPanelOpen(false);
-    if (matchesActiveCategory(newConv.contact.categoria, selectedCategory)) {
+    if (
+      selectedCategory &&
+      matchesActiveCategory(newConv.contact.categoria, selectedCategory)
+    ) {
       setConversations((prev) => [newConv, ...prev]);
     }
   };
@@ -455,14 +471,25 @@ export default function HomePage() {
             search={search}
             onSearchChange={setSearch}
             selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-            onRefresh={() =>
-              void fetchConversations(
-                selectedCategory,
-                debouncedSearch,
-                showArchived
-              )
-            }
+            onSelectCategory={(cat) => {
+              setSearch('');
+              setShowArchived(false);
+              setSelectedCategory(cat);
+            }}
+            onClearCategory={() => {
+              setSearch('');
+              setShowArchived(false);
+              setSelectedCategory(null);
+            }}
+            onRefresh={() => {
+              if (selectedCategory) {
+                void fetchConversations(
+                  selectedCategory,
+                  debouncedSearch,
+                  showArchived
+                );
+              }
+            }}
             showArchived={showArchived}
             onToggleArchived={() => setShowArchived((v) => !v)}
             onSelect={(c) => void handleSelectConversation(c)}

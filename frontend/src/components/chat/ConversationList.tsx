@@ -8,6 +8,13 @@ import {
   RefreshCw,
   X,
   MessageSquare,
+  ArrowLeft,
+  ChevronRight,
+  Users,
+  Building2,
+  Home,
+  Briefcase,
+  Inbox,
 } from 'lucide-react';
 import { CategoryFilterOption, Conversation } from '@/types';
 import {
@@ -23,8 +30,9 @@ interface ConversationListProps {
   error: string | null;
   search: string;
   onSearchChange: (val: string) => void;
-  selectedCategory: CategoryFilterOption;
+  selectedCategory: CategoryFilterOption | null;
   onSelectCategory: (cat: CategoryFilterOption) => void;
+  onClearCategory: () => void;
   onRefresh: () => void;
   showArchived: boolean;
   onToggleArchived: () => void;
@@ -32,12 +40,42 @@ interface ConversationListProps {
   onOpenNewContact: () => void;
 }
 
-const CATEGORY_BUTTONS: Array<{ key: CategoryFilterOption; label: string }> = [
-  { key: 'ALL', label: 'Todos' },
-  { key: 'CDHU', label: 'CDHU' },
-  { key: 'FUNCIONARIO', label: 'Funcionários' },
-  { key: 'CLT', label: 'CLT' },
-  { key: 'OUTROS', label: 'Outros' },
+const CATEGORY_ITEMS: Array<{
+  key: CategoryFilterOption;
+  label: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}> = [
+  {
+    key: 'ALL',
+    label: 'Todos',
+    description: 'Visualizar todas as conversas',
+    icon: Inbox,
+  },
+  {
+    key: 'CDHU',
+    label: 'CDHU',
+    description: 'Parcelas e contas habitacionais',
+    icon: Home,
+  },
+  {
+    key: 'FUNCIONARIO',
+    label: 'Funcionários',
+    description: 'Servidores da Prefeitura',
+    icon: Building2,
+  },
+  {
+    key: 'CLT',
+    label: 'CLT',
+    description: 'Vínculo trabalhista CLT',
+    icon: Briefcase,
+  },
+  {
+    key: 'OUTROS',
+    label: 'Outros',
+    description: 'Atendimentos gerais ao cidadão',
+    icon: Users,
+  },
 ];
 
 export function ConversationList({
@@ -49,19 +87,96 @@ export function ConversationList({
   onSearchChange,
   selectedCategory,
   onSelectCategory,
+  onClearCategory,
   onRefresh,
   showArchived,
   onToggleArchived,
   onSelect,
   onOpenNewContact,
 }: ConversationListProps) {
+  const activeCategoryItem = CATEGORY_ITEMS.find(
+    (item) => item.key === selectedCategory
+  );
+
+  // Tela inicial da barra lateral: apenas os botões das categorias, sem exibir conversas
+  if (!selectedCategory) {
+    return (
+      <section className="flex h-full w-full flex-col border-r border-[#d1d7db] bg-white md:w-[340px] lg:w-[360px] shrink-0">
+        <div className="flex h-14 items-center justify-between border-b border-[#e9edef] bg-[#f0f2f5] px-4 shrink-0">
+          <h1 className="text-[15px] font-semibold text-[#111b21]">
+            Atendimentos
+          </h1>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenNewContact}
+              title="Novo atendimento"
+              aria-label="Novo atendimento"
+              className="rounded p-1.5 text-[#54656f] transition-colors hover:bg-[#e4e7ea] hover:text-[#111b21]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+
+        <div className="px-4 py-3 border-b border-[#e9edef]">
+          <p className="text-xs text-[#667781]">
+            Selecione uma fila abaixo para abrir as conversas.
+          </p>
+        </div>
+
+        <div className="flex-1 overflow-y-auto divide-y divide-[#e9edef]">
+          {CATEGORY_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => onSelectCategory(item.key)}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#f5f6f6]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#f0f2f5] text-[#54656f]">
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-[14px] font-medium text-[#111b21]">
+                      {item.label}
+                    </span>
+                    <span className="block truncate text-xs text-[#667781]">
+                      {item.description}
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#8696a0]" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  // Após clicar em uma categoria: exibe as conversas da categoria escolhida
   return (
     <section className="flex h-full w-full flex-col border-r border-[#d1d7db] bg-white md:w-[340px] lg:w-[360px] shrink-0">
-      {/* Topo estilo WhatsApp Web */}
-      <div className="flex h-14 items-center justify-between border-b border-[#e9edef] bg-[#f0f2f5] px-4 shrink-0">
-        <h1 className="text-[15px] font-semibold text-[#111b21]">
-          Atendimentos
-        </h1>
+      {/* Cabeçalho com botão Voltar + nome da categoria + ações discretas */}
+      <div className="flex h-14 items-center justify-between border-b border-[#e9edef] bg-[#f0f2f5] px-3 shrink-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onClearCategory}
+            title="Voltar para categorias"
+            aria-label="Voltar para categorias"
+            className="rounded p-1.5 text-[#54656f] transition-colors hover:bg-[#e4e7ea] hover:text-[#111b21]"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+          </button>
+          <h1 className="truncate text-[15px] font-semibold text-[#111b21]">
+            {activeCategoryItem?.label || 'Atendimentos'}
+          </h1>
+        </div>
 
         <div className="flex items-center gap-1">
           <button
@@ -104,9 +219,8 @@ export function ConversationList({
         </div>
       </div>
 
-      {/* Busca + Filtros rápidos por botão */}
-      <div className="border-b border-[#e9edef] bg-white px-3 py-2.5 space-y-2.5 shrink-0">
-        {/* Campo de busca estilo WhatsApp */}
+      {/* Busca + Contador */}
+      <div className="border-b border-[#e9edef] bg-white px-3 py-2.5 space-y-2 shrink-0">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#54656f]" />
           <input
@@ -128,34 +242,6 @@ export function ConversationList({
           )}
         </div>
 
-        {/* Botões rápidos de categoria (carregamento instantâneo) */}
-        <div
-          role="tablist"
-          aria-label="Filtrar conversas por categoria"
-          className="flex flex-wrap gap-1.5"
-        >
-          {CATEGORY_BUTTONS.map((btn) => {
-            const isActive = selectedCategory === btn.key;
-            return (
-              <button
-                key={btn.key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onSelectCategory(btn.key)}
-                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                  isActive
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-[#f0f2f5] text-[#54656f] hover:bg-[#e4e7ea] hover:text-[#111b21]'
-                }`}
-              >
-                {btn.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Contador exato */}
         <div className="flex items-center justify-between text-[11px] text-[#667781] px-0.5">
           <span>
             {loading
@@ -175,7 +261,6 @@ export function ConversationList({
       {/* Lista de conversas */}
       <div className="flex-1 overflow-y-auto divide-y divide-[#e9edef]">
         {loading && conversations.length === 0 ? (
-          /* Skeleton discreto */
           <div className="divide-y divide-[#e9edef]">
             {[1, 2, 3, 4, 5].map((n) => (
               <div key={n} className="flex items-center gap-3 px-3.5 py-3 animate-pulse">
@@ -276,13 +361,15 @@ export function ConversationList({
                     )}
                   </div>
 
-                  <div className="mt-1">
-                    <span
-                      className={`inline-block rounded border px-1.5 py-[1px] text-[10px] font-medium ${cat.badgeClass}`}
-                    >
-                      {cat.shortLabel}
-                    </span>
-                  </div>
+                  {selectedCategory === 'ALL' && (
+                    <div className="mt-1">
+                      <span
+                        className={`inline-block rounded border px-1.5 py-[1px] text-[10px] font-medium ${cat.badgeClass}`}
+                      >
+                        {cat.shortLabel}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </button>
             );
