@@ -14,25 +14,29 @@ export async function login(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { email, senha } = loginSchema.parse(req.body);
-    const normalizedEmail = email.trim().toLowerCase();
+    const parsed = loginSchema.parse(req.body);
+    const identifier = (parsed.username || parsed.email || '').trim().toLowerCase();
+    const rawPassword = parsed.senha || parsed.password || '';
 
-    const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [{ username: identifier }, { email: identifier }],
+      },
     });
 
     if (!user || !user.ativo) {
-      throw new AppError('E-mail ou senha inválidos.', 401);
+      throw new AppError('Usuário ou senha inválidos.', 401);
     }
 
-    const passwordMatch = await bcrypt.compare(senha, user.senha_hash);
+    const passwordMatch = await bcrypt.compare(rawPassword, user.senha_hash);
     if (!passwordMatch) {
-      throw new AppError('E-mail ou senha inválidos.', 401);
+      throw new AppError('Usuário ou senha inválidos.', 401);
     }
 
     const payload = {
       id: user.id,
       nome: user.nome,
+      username: user.username || user.email || user.id,
       email: user.email,
       perfil: user.perfil as UserRole,
     };

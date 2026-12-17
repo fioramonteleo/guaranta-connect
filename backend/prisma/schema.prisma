@@ -10,9 +10,10 @@ datasource db {
 model User {
   id            String         @id @default(cuid())
   nome          String
-  email         String         @unique
+  username      String?        @unique
+  email         String?        @unique
   senha_hash    String
-  perfil        String         @default("ATENDENTE") // ADMIN | ATENDENTE | SUPERVISOR
+  perfil        String         @default("ATENDENTE") // ADMIN | ATENDENTE
   ativo         Boolean        @default(true)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
@@ -20,14 +21,15 @@ model User {
   conversations Conversation[] @relation("AssignedUser")
   auditLogs     AuditLog[]
 
+  @@index([username])
   @@index([email])
 }
 
 model Category {
   id        String    @id @default(cuid())
-  slug      String    @unique // FUNCIONARIO_PREFEITURA | CDHU | OUTROS
+  slug      String    @unique // FUNCIONARIO_PREFEITURA | CLT | CDHU | OUTROS
   nome      String    @unique
-  cor       String    // blue | amber | gray
+  cor       String    // blue | indigo | amber | gray
   descricao String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -36,23 +38,26 @@ model Category {
 }
 
 model Contact {
-  id             String         @id @default(cuid())
-  nome           String
-  telefone       String         @unique
-  categoria      String         @default("OUTROS") // FUNCIONARIO_PREFEITURA | CDHU | OUTROS
-  categoryId     String?
-  cpf            String?
-  numeroConta    String?
-  dataNascimento String?
-  matricula      String?
-  setor          String?
-  observacoes    String?
-  arquivado      Boolean        @default(false)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id              String              @id @default(cuid())
+  nome            String
+  telefone        String              @unique
+  categoria       String              @default("OUTROS") // FUNCIONARIO_PREFEITURA | CLT | CDHU | OUTROS
+  categoriaOrigem String              @default("AUTO") // AUTO | MANUAL
+  categoriaManual Boolean             @default(false)
+  categoryId      String?
+  cpf             String?
+  numeroConta     String?
+  dataNascimento  String?
+  matricula       String?
+  setor           String?
+  observacoes     String?
+  arquivado       Boolean             @default(false)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
-  categoryRef    Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  conversations  Conversation[]
+  categoryRef     Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  conversations   Conversation[]
+  divergences     ContactDivergence[]
 
   @@index([nome])
   @@index([telefone])
@@ -63,23 +68,44 @@ model Contact {
 }
 
 model Conversation {
-  id             String          @id @default(cuid())
-  contactId      String          @unique
-  status         String          @default("ABERTO") // ABERTO | EM_ATENDIMENTO | AGUARDANDO_RETORNO | RESOLVIDO | ARQUIVADO
-  unreadCount    Int             @default(0)
-  lastMessageAt  DateTime        @default(now())
-  assignedUserId String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id              String              @id @default(cuid())
+  contactId       String              @unique
+  status          String              @default("ABERTO") // ABERTO | EM_ATENDIMENTO | AGUARDANDO_RETORNO | RESOLVIDO | ARQUIVADO
+  unreadCount     Int                 @default(0)
+  lastMessageAt   DateTime            @default(now())
+  lastAiCheckedAt DateTime?           @map("last_ai_checked_at")
+  assignedUserId  String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
-  contact        Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  assignedUser   User?           @relation("AssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
-  messages       Message[]
-  aiInteractions AiInteraction[]
+  contact         Contact             @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedUser    User?               @relation("AssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  messages        Message[]
+  aiInteractions  AiInteraction[]
+  divergences     ContactDivergence[]
 
   @@index([status])
   @@index([lastMessageAt])
+  @@index([lastAiCheckedAt])
   @@index([assignedUserId])
+}
+
+model ContactDivergence {
+  id             String       @id @default(cuid())
+  contactId      String
+  conversationId String
+  campo          String       // cpf | numero_conta | data_nascimento
+  valorAtual     String
+  valorSugerido  String
+  status         String       @default("PENDENTE") // PENDENTE | ACEITO | DESCARTADO
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+
+  contact        Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([contactId, status])
+  @@index([conversationId])
 }
 
 model Message {
@@ -102,7 +128,7 @@ model Message {
 model AiInteraction {
   id             String       @id @default(cuid())
   conversationId String
-  tipo           String       // SUGGEST_REPLY | EXTRACT_CONTACT_DATA
+  tipo           String       // SUGGEST_REPLY | EXTRACT_CONTACT_DATA | AUTO_CLASSIFY_EXTRACT
   resultado      String
   createdAt      DateTime     @default(now())
 
@@ -115,7 +141,7 @@ model QuickReply {
   id        String   @id @default(cuid())
   titulo    String   @unique
   atalho    String   @unique
-  categoria String?  // null = todas | CDHU | FUNCIONARIO_PREFEITURA | OUTROS
+  categoria String?  // null = todas | CDHU | FUNCIONARIO_PREFEITURA | CLT | OUTROS
   conteudo  String
   ativo     Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -123,16 +149,16 @@ model QuickReply {
 }
 
 model AuditLog {
-  id        String   @id @default(cuid())
-  userId    String?
-  acao      String
-  entidade  String
+  id         String   @id @default(cuid())
+  userId     String?
+  acao       String
+  entidade   String
   entidadeId String?
-  detalhes  String?
-  ip        String?
-  createdAt DateTime @default(now())
+  detalhes   String?
+  ip         String?
+  createdAt  DateTime @default(now())
 
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
   @@index([entidade])

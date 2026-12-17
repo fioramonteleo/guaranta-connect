@@ -162,7 +162,14 @@ export async function updateContact(
       data: {
         ...(data.nome !== undefined ? { nome: sanitizeText(data.nome) } : {}),
         ...(data.telefone !== undefined ? { telefone: sanitizePhone(data.telefone) } : {}),
-        ...(data.categoria !== undefined ? { categoria: data.categoria, categoryId } : {}),
+        ...(data.categoria !== undefined
+          ? {
+              categoria: data.categoria,
+              categoryId,
+              categoriaManual: true,
+              categoriaOrigem: 'MANUAL',
+            }
+          : {}),
         ...(data.cpf !== undefined
           ? { cpf: data.cpf && data.cpf.trim() ? formatCpf(data.cpf) : null }
           : {}),
@@ -244,6 +251,8 @@ export async function updateContactCategory(
       data: {
         categoria,
         categoryId: cat?.id ?? null,
+        categoriaManual: true,
+        categoriaOrigem: 'MANUAL',
       },
     });
 
@@ -309,6 +318,69 @@ export async function archiveContact(
 
     socketManager.emit('contact:updated', updated);
     res.json({ contact: updated, message: 'Contato arquivado com sucesso.' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listContactDivergences(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const contactId = String(req.params.id);
+    const divergences = await prisma.contactDivergence.findMany({
+      where: { contactId, status: 'PENDENTE' },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ divergences });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resolveContactDivergence(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const divergenceId = String(req.params.divergenceId);
+    const action = req.body?.action === 'ACEITO' ? 'ACEITO' : 'DESCARTADO';
+
+    const divergence = await prisma.contactDivergence.findUnique({
+      where: { id: divergenceId },
+    });
+    if (!divergence) {
+      throw new AppError('Divergência não encontrada.', 404);
+    }
+
+    const updatedContact = await prisma.$transaction(async (tx) => {
+      await tx.contactDivergence.update({
+        where: { id: divergenceId },
+        data: { status: action, resolvedAt: new Date() },
+      });
+
+      if (action === 'ACEITO') {
+        const updateData: Record<string, string> = {};
+        if (divergence.campo === 'cpf') updateData.cpf = divergence.valorSugerido;
+        if (divergence.campo === 'numero_conta')
+          updateData.numeroConta = divergence.valorSugerido;
+        if (divergence.campo === 'data_nascimento')
+          updateData.dataNascimento = divergence.valorSugerido;
+
+        return tx.contact.update({
+          where: { id: divergence.contactId },
+          data: updateData,
+        });
+      }
+
+      return tx.contact.findUniqueOrThrow({ where: { id: divergence.contactId } });
+    });
+
+    socketManager.emit('contact:updated', updatedContact);
+    res.json({ contact: updatedContact, action });
   } catch (err) {
     next(err);
   }

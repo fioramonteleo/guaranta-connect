@@ -61,12 +61,12 @@ Após a inicialização, acesse no navegador:
 
 ### Credenciais iniciais de acesso (Seed)
 
-| Perfil | E-mail | Senha |
+| Perfil | Usuário | Senha inicial |
 |---|---|---|
-| Administrador | `admin@guaranta.sp.gov.br` | `Guaranta@2026` |
-| Atendente | `atendimento@guaranta.sp.gov.br` | `Guaranta@2026` |
+| Administrador | `admin` | `admin123` |
+| Atendente | `atendimento` | `atendente123` |
 
-> **Recomendação de segurança:** Altere as senhas e o `JWT_SECRET` antes de utilizar o sistema em rede institucional de produção.
+> **Importante:** A tela de login inicia sempre com campos vazios (sem preenchimento automático). O seed cria o usuário `admin` apenas se ele ainda não existir e nunca redefine a senha de um administrador existente. Altere as senhas após o primeiro acesso na página `/admin`.
 
 ---
 
@@ -148,6 +148,17 @@ Após a inicialização, acesse no navegador:
 | `WHATSAPP_AUTH_DIR` | Pasta local da sessão Baileys | `auth_info_baileys` |
 | `WHATSAPP_AUTO_INIT` | Iniciar Baileys automaticamente no boot | `false` |
 | `LGPD_RETENTION_DAYS` | Política de retenção de dados em dias | `365` |
+| `CRON_TIMEZONE` | Fuso horário da rotina automática de IA | `America/Sao_Paulo` |
+| `AI_CRON_ENABLED` | Habilita o cron de 5 minutos da IA (`true`/`false`) | `true` |
+| `AI_CRON_MAX_CONVERSATIONS` | Máximo de conversas analisadas por ciclo | `10` |
+| `AI_CALL_TIMEOUT_MS` | Timeout por chamada ao Gemini (ms) | `20000` |
+
+### Novas Funcionalidades (Evolução)
+
+- **Interface Minimalista & Avatar Padrão:** Todos os contatos utilizam o componente `DefaultContactAvatar` (`#E5E7EB` + ícone `User` `#6B7280`), cabeçalho enxuto e card lateral fechado por padrão.
+- **Área Administrativa (`/admin`):** Exclusiva para usuários `ADMIN` (protegida no frontend e no backend em `/api/users`), com criação, edição, ativação/desativação e exclusão de usuários.
+- **Carregamento Controlado de Conversas:** Na tela inicial, selecione uma categoria (`Todos`, `Funcionário`, `CLT`, `CDHU`, `Outros`) e clique em **CARREGAR CONVERSAS** (`GET /api/conversations?category=...`).
+- **IA Automática (Cron de 5 minutos):** Executa `*/5 * * * *` via `node-cron` analisando apenas conversas pendentes (`last_ai_checked_at` nulo ou anterior à `lastMessageAt`), classifica em `Funcionário`, `CLT`, `CDHU` ou `Outros` (respeitando classificações manuais), extrai `numero_conta`, `cpf` e `data_nascimento` sem nunca sobrescrever dados já cadastrados, registra divergências em `ContactDivergence` para revisão humana e sincroniza em tempo real via Socket.IO.
 
 ### Frontend (`frontend/.env.local`)
 

@@ -5,6 +5,7 @@ import conversationsRoutes from './conversationsRoutes';
 import aiRoutes from './aiRoutes';
 import whatsappRoutes from './whatsappRoutes';
 import settingsRoutes from './settingsRoutes';
+import usersRoutes from './usersRoutes';
 
 const router = Router();
 
@@ -17,6 +18,7 @@ router.get('/health', (_req, res) => {
 });
 
 router.use('/auth', authRoutes);
+router.use('/users', usersRoutes);
 router.use('/contacts', contactsRoutes);
 router.use('/conversations', conversationsRoutes);
 router.use('/ai', aiRoutes);

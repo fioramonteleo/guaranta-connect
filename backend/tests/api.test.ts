@@ -54,7 +54,7 @@ describe('Guarantã Connect — API, Banco SQLite, Segurança, IA e Socket.IO', 
 
   it('rejeita login com credenciais inválidas', async () => {
     const res = await request(app).post('/api/auth/login').send({
-      email: 'admin@guaranta.sp.gov.br',
+      username: 'admin',
       senha: 'senha-errada-123',
     });
     expect(res.status).toBe(401);
@@ -62,8 +62,8 @@ describe('Guarantã Connect — API, Banco SQLite, Segurança, IA e Socket.IO', 
 
   it('autentica usuário ADMIN e ATENDENTE corretamente', async () => {
     const resAdmin = await request(app).post('/api/auth/login').send({
-      email: 'admin@guaranta.sp.gov.br',
-      senha: 'Guaranta@2026',
+      username: 'admin',
+      senha: 'admin123',
     });
     expect(resAdmin.status).toBe(200);
     expect(resAdmin.body.user.perfil).toBe('ADMIN');
@@ -71,8 +71,8 @@ describe('Guarantã Connect — API, Banco SQLite, Segurança, IA e Socket.IO', 
     adminToken = resAdmin.body.token;
 
     const resAtendente = await request(app).post('/api/auth/login').send({
-      email: 'atendimento@guaranta.sp.gov.br',
-      senha: 'Guaranta@2026',
+      username: 'atendimento',
+      senha: 'atendente123',
     });
     expect(resAtendente.status).toBe(200);
     expect(resAtendente.body.user.perfil).toBe('ATENDENTE');

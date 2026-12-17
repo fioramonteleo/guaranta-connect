@@ -5,8 +5,9 @@ import {
   suggestReply,
   testAiConnection,
 } from '../controllers/aiController';
-import { requireAuth } from '../middlewares/auth';
+import { requireAuth, requireRole } from '../middlewares/auth';
 import { aiRateLimiter } from '../middlewares/rateLimiter';
+import { runAiClassificationCycle } from '../jobs/aiClassificationJob';
 
 const router = Router();
 
@@ -17,5 +18,13 @@ router.get('/status', getAiStatus);
 router.post('/test-connection', testAiConnection);
 router.post('/suggest-reply', suggestReply);
 router.post('/extract-contact-data', extractContactData);
+router.post('/run-cron', requireRole('ADMIN'), async (_req, res, next) => {
+  try {
+    const summary = await runAiClassificationCycle();
+    res.json({ ok: true, summary });
+  } catch (err) {
+    next(err);
+  }
+});
 
 export default router;

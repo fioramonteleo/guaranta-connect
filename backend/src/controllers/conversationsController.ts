@@ -10,6 +10,18 @@ import { sendConversationMessage } from '../services/messageService';
 import { socketManager } from '../sockets/socketManager';
 import { recordAuditLog } from '../utils/audit';
 
+function normalizeCategoryFilter(raw: string): string | null {
+  const upper = raw.trim().toUpperCase();
+  if (!upper || upper === 'ALL' || upper === 'TODOS') return null;
+  if (upper === 'FUNCIONARIO' || upper === 'FUNCIONÁRIO' || upper === 'FUNCIONARIO_PREFEITURA') {
+    return 'FUNCIONARIO_PREFEITURA';
+  }
+  if (upper === 'CLT') return 'CLT';
+  if (upper === 'CDHU') return 'CDHU';
+  if (upper === 'OUTROS') return 'OUTROS';
+  return upper;
+}
+
 export async function listConversations(
   req: AuthenticatedRequest,
   res: Response,
@@ -17,12 +29,18 @@ export async function listConversations(
 ): Promise<void> {
   try {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-    const categoria = typeof req.query.categoria === 'string' ? req.query.categoria.trim() : '';
+    const rawCat =
+      typeof req.query.category === 'string'
+        ? req.query.category
+        : typeof req.query.categoria === 'string'
+        ? req.query.categoria
+        : '';
+    const categoria = normalizeCategoryFilter(rawCat);
     const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
     const includeArchived = req.query.includeArchived === 'true';
 
     const contactWhere: Record<string, unknown> = {};
-    if (categoria && categoria !== 'TODOS') {
+    if (categoria) {
       contactWhere.categoria = categoria;
     }
 

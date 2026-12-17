@@ -40,7 +40,7 @@ export async function requireAuth(
     const decoded = verifyToken(token);
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, nome: true, email: true, perfil: true, ativo: true },
+      select: { id: true, nome: true, username: true, email: true, perfil: true, ativo: true },
     });
 
     if (!user || !user.ativo) {
@@ -51,6 +51,7 @@ export async function requireAuth(
     req.user = {
       id: user.id,
       nome: user.nome,
+      username: user.username || user.email || user.id,
       email: user.email,
       perfil: user.perfil as UserRole,
     };

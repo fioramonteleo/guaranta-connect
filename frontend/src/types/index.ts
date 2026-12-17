@@ -1,6 +1,17 @@
-export type UserRole = 'ADMIN' | 'SUPERVISOR' | 'ATENDENTE';
+export type UserRole = 'ADMIN' | 'ATENDENTE' | 'SUPERVISOR';
 
-export type ContactCategory = 'FUNCIONARIO_PREFEITURA' | 'CDHU' | 'OUTROS';
+export type ContactCategory =
+  | 'FUNCIONARIO_PREFEITURA'
+  | 'CLT'
+  | 'CDHU'
+  | 'OUTROS';
+
+export type CategoryFilterOption =
+  | 'ALL'
+  | 'FUNCIONARIO'
+  | 'CLT'
+  | 'CDHU'
+  | 'OUTROS';
 
 export type ConversationStatus =
   | 'ABERTO'
@@ -21,8 +32,31 @@ export type WhatsAppConnectionState =
 export interface AuthUser {
   id: string;
   nome: string;
-  email: string;
+  username: string;
+  email?: string | null;
   perfil: UserRole;
+}
+
+export interface ManagedUser {
+  id: string;
+  nome: string;
+  username: string | null;
+  email?: string | null;
+  perfil: UserRole;
+  ativo: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContactDivergence {
+  id: string;
+  contactId: string;
+  conversationId: string;
+  campo: 'cpf' | 'numero_conta' | 'data_nascimento' | string;
+  valorAtual: string;
+  valorSugerido: string;
+  status: 'PENDENTE' | 'ACEITO' | 'DESCARTADO';
+  createdAt: string;
 }
 
 export interface Contact {
@@ -30,6 +64,8 @@ export interface Contact {
   nome: string;
   telefone: string;
   categoria: ContactCategory;
+  categoriaOrigem?: 'AUTO' | 'MANUAL';
+  categoriaManual?: boolean;
   cpf: string | null;
   numeroConta: string | null;
   dataNascimento: string | null;
@@ -59,12 +95,13 @@ export interface Conversation {
   status: ConversationStatus;
   unreadCount: number;
   lastMessageAt: string;
+  lastAiCheckedAt?: string | null;
   assignedUserId: string | null;
   contact: Contact;
   assignedUser?: {
     id: string;
     nome: string;
-    email: string;
+    email?: string | null;
     perfil: UserRole;
   } | null;
   messages?: Message[];
@@ -116,7 +153,7 @@ export interface AuditLogItem {
   user?: {
     id: string;
     nome: string;
-    email: string;
+    email?: string | null;
     perfil: UserRole;
   } | null;
 }

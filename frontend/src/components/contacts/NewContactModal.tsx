@@ -102,11 +102,12 @@ export function NewContactModal({ open, onClose, onCreated }: NewContactModalPro
             <select
               value={categoria}
               onChange={(e) => setCategoria(e.target.value as ContactCategory)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
             >
               <option value="OUTROS">Outros</option>
               <option value="CDHU">CDHU</option>
-              <option value="FUNCIONARIO_PREFEITURA">Funcionário Prefeitura</option>
+              <option value="FUNCIONARIO_PREFEITURA">Funcionário</option>
+              <option value="CLT">CLT</option>
             </select>
           </div>
 

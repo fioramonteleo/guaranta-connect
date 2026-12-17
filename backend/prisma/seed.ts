@@ -6,41 +6,91 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('Iniciando seed idempotente do Guarantã Connect...');
 
-  // 1. Usuários internos
-  const adminPasswordHash = await bcrypt.hash('Guaranta@2026', 10);
-  const atendentePasswordHash = await bcrypt.hash('Guaranta@2026', 10);
+  // 1. Backfill de username para usuários antigos sem username (preserva dados existentes)
+  const legacyUsers = await prisma.user.findMany({ where: { username: null } });
+  for (const u of legacyUsers) {
+    if (u.email === 'admin@guaranta.sp.gov.br') {
+      const existsAdmin = await prisma.user.findUnique({ where: { username: 'admin' } });
+      if (!existsAdmin) {
+        const initialAdminHash = await bcrypt.hash('admin123', 10);
+        await prisma.user.update({
+          where: { id: u.id },
+          data: { username: 'admin', senha_hash: initialAdminHash },
+        });
+        console.log('====================================================');
+        console.log('Administrador inicial migrado:');
+        console.log('  Usuário: admin');
+        console.log('  Senha:   admin123');
+        console.log('====================================================');
+      }
+    } else if (u.email === 'atendimento@guaranta.sp.gov.br') {
+      const existsAtend = await prisma.user.findUnique({ where: { username: 'atendimento' } });
+      if (!existsAtend) {
+        const initialAtendHash = await bcrypt.hash('atendente123', 10);
+        await prisma.user.update({
+          where: { id: u.id },
+          data: { username: 'atendimento', senha_hash: initialAtendHash },
+        });
+      }
+    } else {
+      const derived = (u.email?.split('@')[0] || `user_${u.id.slice(0, 6)}`).toLowerCase();
+      await prisma.user.update({
+        where: { id: u.id },
+        data: { username: derived },
+      });
+    }
+  }
 
-  const adminUser = await prisma.user.upsert({
-    where: { email: 'admin@guaranta.sp.gov.br' },
-    update: { nome: 'Coordenação de Atendimento', perfil: 'ADMIN', ativo: true },
-    create: {
-      nome: 'Coordenação de Atendimento',
-      email: 'admin@guaranta.sp.gov.br',
-      senha_hash: adminPasswordHash,
-      perfil: 'ADMIN',
-      ativo: true,
-    },
-  });
+  // 2. Administrador inicial (somente cria se não existir; nunca redefine senha existente)
+  let adminUser = await prisma.user.findUnique({ where: { username: 'admin' } });
+  if (!adminUser) {
+    const adminPasswordHash = await bcrypt.hash('admin123', 10);
+    adminUser = await prisma.user.create({
+      data: {
+        nome: 'Administrador',
+        username: 'admin',
+        email: 'admin@guaranta.sp.gov.br',
+        senha_hash: adminPasswordHash,
+        perfil: 'ADMIN',
+        ativo: true,
+      },
+    });
+    console.log('====================================================');
+    console.log('Administrador inicial criado com sucesso:');
+    console.log('  Usuário: admin');
+    console.log('  Senha:   admin123');
+    console.log('====================================================');
+  }
 
-  const atendenteUser = await prisma.user.upsert({
-    where: { email: 'atendimento@guaranta.sp.gov.br' },
-    update: { nome: 'Servidor(a) de Atendimento', perfil: 'ATENDENTE', ativo: true },
-    create: {
-      nome: 'Servidor(a) de Atendimento',
-      email: 'atendimento@guaranta.sp.gov.br',
-      senha_hash: atendentePasswordHash,
-      perfil: 'ATENDENTE',
-      ativo: true,
-    },
-  });
+  // Usuário atendente padrão (cria somente se não existir)
+  let atendenteUser = await prisma.user.findUnique({ where: { username: 'atendimento' } });
+  if (!atendenteUser) {
+    const atendenteHash = await bcrypt.hash('atendente123', 10);
+    atendenteUser = await prisma.user.create({
+      data: {
+        nome: 'Servidor(a) de Atendimento',
+        username: 'atendimento',
+        email: 'atendimento@guaranta.sp.gov.br',
+        senha_hash: atendenteHash,
+        perfil: 'ATENDENTE',
+        ativo: true,
+      },
+    });
+  }
 
-  // 2. Categorias oficiais
+  // 3. Categorias oficiais (incluindo CLT)
   const categoriesData = [
     {
       slug: 'FUNCIONARIO_PREFEITURA',
-      nome: 'Funcionário Prefeitura',
+      nome: 'Funcionário',
       cor: 'blue',
       descricao: 'Servidores públicos ativos ou inativos do Município de Guarantã.',
+    },
+    {
+      slug: 'CLT',
+      nome: 'CLT',
+      cor: 'indigo',
+      descricao: 'Atendimentos relacionados a vínculo empregatício privado / CLT.',
     },
     {
       slug: 'CDHU',
@@ -66,7 +116,7 @@ async function main() {
     categoryMap[cat.slug] = record.id;
   }
 
-  // 3. Respostas rápidas configuráveis
+  // 4. Respostas rápidas configuráveis
   const quickReplies = [
     {
       titulo: 'Saudação inicial',
@@ -113,16 +163,14 @@ async function main() {
     });
   }
 
-  // Helpers de tempo relativo para deixar a lista realista e ordenada
+  // 5. Seis contatos e conversas fictícias (preserva se já existirem)
   const now = Date.now();
   const minsAgo = (m: number) => new Date(now - m * 60 * 1000);
   const hoursAgo = (h: number) => new Date(now - h * 60 * 60 * 1000);
   const daysAgo = (d: number, hourOffset = 0) =>
     new Date(now - d * 24 * 60 * 60 * 1000 + hourOffset * 60 * 60 * 1000);
 
-  // 4. Seis contatos e conversas fictícias (dados 100% inventados)
   const seedConversations = [
-    // CDHU - Contato 1 (dados deixados em branco para demonstrar extração por IA)
     {
       contact: {
         nome: 'Maria Aparecida Oliveira',
@@ -168,8 +216,6 @@ async function main() {
         },
       ],
     },
-
-    // CDHU - Contato 2 (dados já preenchidos para demonstrar cópia para emissão)
     {
       contact: {
         nome: 'José Roberto Santos',
@@ -215,8 +261,6 @@ async function main() {
         },
       ],
     },
-
-    // FUNCIONARIO PREFEITURA - Contato 3
     {
       contact: {
         nome: 'Ana Paula Ferreira',
@@ -262,8 +306,6 @@ async function main() {
         },
       ],
     },
-
-    // FUNCIONARIO PREFEITURA - Contato 4
     {
       contact: {
         nome: 'Carlos Eduardo Martins',
@@ -308,8 +350,6 @@ async function main() {
         },
       ],
     },
-
-    // OUTROS - Contato 5
     {
       contact: {
         nome: 'Ricardo Almeida',
@@ -354,8 +394,6 @@ async function main() {
         },
       ],
     },
-
-    // OUTROS - Contato 6
     {
       contact: {
         nome: 'Patrícia Souza',
@@ -406,11 +444,7 @@ async function main() {
   for (const item of seedConversations) {
     const contact = await prisma.contact.upsert({
       where: { telefone: item.contact.telefone },
-      update: {
-        nome: item.contact.nome,
-        categoria: item.contact.categoria,
-        categoryId: item.contact.categoryId,
-      },
+      update: {},
       create: item.contact,
     });
 
@@ -445,7 +479,7 @@ async function main() {
     }
   }
 
-  console.log('Seed concluído com sucesso! 2 usuários, 3 categorias, 5 respostas rápidas e 6 conversas prontas.');
+  console.log('Seed concluído com sucesso! Dados preservados e atualizados.');
 }
 
 main()

@@ -8,7 +8,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   backendOffline: boolean;
-  login: (email: string, senha: string) => Promise<void>;
+  login: (username: string, senha: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -43,9 +43,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refreshSession();
   }, [refreshSession]);
 
-  const login = useCallback(async (email: string, senha: string) => {
+  const login = useCallback(async (username: string, senha: string) => {
     const res = await api.post<{ user: AuthUser; token?: string }>('/auth/login', {
-      email,
+      username,
       senha,
     });
     if (res.data.token && typeof window !== 'undefined') {

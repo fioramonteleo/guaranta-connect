@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { isValidBrDate, isValidCpfFormat } from '../utils/validation';
 
-export const categoryEnum = z.enum(['FUNCIONARIO_PREFEITURA', 'CDHU', 'OUTROS']);
+export const categoryEnum = z.enum([
+  'FUNCIONARIO_PREFEITURA',
+  'CLT',
+  'CDHU',
+  'OUTROS',
+]);
+
+export const userRoleEnum = z.enum(['ADMIN', 'ATENDENTE']);
 
 export const conversationStatusEnum = z.enum([
   'ABERTO',
@@ -11,9 +18,52 @@ export const conversationStatusEnum = z.enum([
   'ARQUIVADO',
 ]);
 
-export const loginSchema = z.object({
-  email: z.string().email('Informe um e-mail institucional válido.'),
-  senha: z.string().min(6, 'A senha deve possuir ao menos 6 caracteres.'),
+export const loginSchema = z
+  .object({
+    username: z.string().trim().min(2, 'Informe o nome de usuário.').max(80).optional(),
+    email: z.string().trim().min(2).max(120).optional(),
+    senha: z.string().min(4, 'Informe sua senha.').optional(),
+    password: z.string().min(4, 'Informe sua senha.').optional(),
+  })
+  .refine((data) => Boolean(data.username || data.email), {
+    message: 'Informe o usuário.',
+    path: ['username'],
+  })
+  .refine((data) => Boolean(data.senha || data.password), {
+    message: 'Informe a senha.',
+    path: ['senha'],
+  });
+
+export const createUserSchema = z.object({
+  nome: z.string().trim().min(2, 'Informe o nome completo.').max(120),
+  username: z
+    .string()
+    .trim()
+    .min(3, 'O nome de usuário deve ter ao menos 3 caracteres.')
+    .max(40)
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      'O usuário deve conter apenas letras, números, ponto, hífen ou underline.'
+    ),
+  senha: z.string().min(6, 'A senha deve possuir ao menos 6 caracteres.').max(100),
+  perfil: userRoleEnum.default('ATENDENTE'),
+});
+
+export const updateUserSchema = z.object({
+  nome: z.string().trim().min(2, 'Informe o nome completo.').max(120).optional(),
+  username: z
+    .string()
+    .trim()
+    .min(3, 'O nome de usuário deve ter ao menos 3 caracteres.')
+    .max(40)
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      'O usuário deve conter apenas letras, números, ponto, hífen ou underline.'
+    )
+    .optional(),
+  senha: z.string().min(6, 'A senha deve possuir ao menos 6 caracteres.').max(100).optional(),
+  perfil: userRoleEnum.optional(),
+  ativo: z.boolean().optional(),
 });
 
 export const createContactSchema = z.object({
@@ -83,6 +133,13 @@ export const extractedContactResultSchema = z.object({
   data_nascimento: z.string().nullable().optional().default(null),
   observacoes: z.string().nullable().optional().default(null),
   conflitos: z.array(z.string()).optional().default([]),
+});
+
+export const aiAutoAnalysisResultSchema = z.object({
+  category: z.string().trim().min(1),
+  numero_conta: z.string().nullable().optional().default(null),
+  cpf: z.string().nullable().optional().default(null),
+  data_nascimento: z.string().nullable().optional().default(null),
 });
 
 export const quickReplySchema = z.object({

@@ -1,8 +1,8 @@
 import { Request } from 'express';
 
-export type UserRole = 'ADMIN' | 'SUPERVISOR' | 'ATENDENTE';
+export type UserRole = 'ADMIN' | 'ATENDENTE' | 'SUPERVISOR';
 
-export type ContactCategory = 'FUNCIONARIO_PREFEITURA' | 'CDHU' | 'OUTROS';
+export type ContactCategory = 'FUNCIONARIO_PREFEITURA' | 'CLT' | 'CDHU' | 'OUTROS';
 
 export type ConversationStatus =
   | 'ABERTO'
@@ -23,7 +23,8 @@ export type WhatsAppConnectionState =
 export interface AuthUserPayload {
   id: string;
   nome: string;
-  email: string;
+  username: string;
+  email?: string | null;
   perfil: UserRole;
 }
 

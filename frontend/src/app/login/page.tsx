@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, Lock, Mail, Loader2, ShieldCheck } from 'lucide-react';
-import { toast } from 'sonner';
+import { Building2, Lock, User, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { extractApiError } from '@/services/api';
 
@@ -11,8 +10,9 @@ export default function LoginPage() {
   const { user, loading, login } = useAuth();
   const router = useRouter();
 
-  const [email, setEmail] = useState('admin@guaranta.sp.gov.br');
-  const [senha, setSenha] = useState('Guaranta@2026');
+  const [username, setUsername] = useState('');
+  const [senha, setSenha] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -23,88 +23,104 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
+
+    if (!username.trim() || !senha) {
+      setErrorMsg('Preencha usuário e senha para continuar.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await login(email.trim(), senha);
-      toast.success('Acesso autorizado. Bem-vindo ao Guarantã Connect.');
+      await login(username.trim(), senha);
       router.replace('/');
     } catch (err) {
-      toast.error(extractApiError(err, 'Não foi possível realizar o login.'));
+      setErrorMsg(extractApiError(err, 'Usuário ou senha inválidos.'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 py-10">
+      <div className="w-full max-w-sm rounded-xl border border-[#E5E7EB] bg-white p-8 shadow-xs">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white shadow-sm">
-            <Building2 className="h-6 w-6" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
+            <Building2 className="h-5 w-5" />
           </div>
-          <h1 className="mt-4 text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="mt-4 text-lg font-semibold tracking-tight text-[#1F2937]">
             Guarantã Connect
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Plataforma Institucional de Gestão e Atendimento • Município de Guarantã – SP
+          <p className="mt-1 text-xs text-[#6B7280]">
+            Central Institucional de Atendimento — Município de Guarantã
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="mt-7 space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">
-              E-mail institucional
+            <label
+              htmlFor="login-username"
+              className="mb-1.5 block text-xs font-medium text-[#1F2937]"
+            >
+              Usuário
             </label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
               <input
-                type="email"
+                id="login-username"
+                name="gc_username"
+                type="text"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="servidor@guaranta.sp.gov.br"
-                className="w-full rounded-lg border border-slate-200 py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
+                autoComplete="off"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Digite seu usuário"
+                className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2.5 pl-9 pr-3 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">
-              Senha de acesso
+            <label
+              htmlFor="login-password"
+              className="mb-1.5 block text-xs font-medium text-[#1F2937]"
+            >
+              Senha
             </label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
               <input
+                id="login-password"
+                name="gc_password"
                 type="password"
                 required
+                autoComplete="new-password"
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-lg border border-slate-200 py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
+                placeholder="Digite sua senha"
+                className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2.5 pl-9 pr-3 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </div>
+
+          {errorMsg && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50/70 px-3 py-2 text-xs text-red-700"
+            >
+              {errorMsg}
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-700 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-brand-800 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] py-2.5 text-sm font-medium text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            Entrar na Central
+            Entrar
           </button>
         </form>
-
-        <div className="mt-6 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs text-slate-600">
-          <div className="flex items-center gap-1.5 font-medium text-slate-700">
-            <ShieldCheck className="h-4 w-4 text-brand-600" />
-            Acesso restrito a servidores autorizados
-          </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-            Ambiente interno com registro de auditoria e conformidade LGPD.
-            Credenciais iniciais de demonstração: <span className="font-mono text-slate-700">admin@guaranta.sp.gov.br</span> / <span className="font-mono text-slate-700">Guaranta@2026</span>.
-          </p>
-        </div>
       </div>
     </div>
   );

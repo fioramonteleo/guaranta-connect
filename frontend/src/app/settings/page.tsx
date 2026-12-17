@@ -325,8 +325,9 @@ export default function SettingsPage() {
                   <option value="">Todas as categorias</option>
                   <option value="CDHU">Somente CDHU</option>
                   <option value="FUNCIONARIO_PREFEITURA">
-                    Somente Funcionário Prefeitura
+                    Somente Funcionário
                   </option>
+                  <option value="CLT">Somente CLT</option>
                   <option value="OUTROS">Somente Outros</option>
                 </select>
               </div>

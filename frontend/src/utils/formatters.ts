@@ -1,12 +1,5 @@
 import { ContactCategory, ConversationStatus } from '@/types';
 
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 export function formatPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.length === 13 && digits.startsWith('55')) {
@@ -96,27 +89,27 @@ export function getCategoryMeta(categoria: ContactCategory) {
   switch (categoria) {
     case 'FUNCIONARIO_PREFEITURA':
       return {
-        label: 'Funcionário Prefeitura',
+        label: 'Funcionário',
         shortLabel: 'Funcionário',
-        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-        avatarClass: 'bg-blue-100 text-blue-700',
-        dotClass: 'bg-blue-600',
+        badgeClass: 'bg-blue-50/70 text-blue-700 border-blue-200/70',
+      };
+    case 'CLT':
+      return {
+        label: 'CLT',
+        shortLabel: 'CLT',
+        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
       };
     case 'CDHU':
       return {
         label: 'CDHU',
         shortLabel: 'CDHU',
-        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-        avatarClass: 'bg-amber-100 text-amber-800',
-        dotClass: 'bg-amber-500',
+        badgeClass: 'bg-amber-50/80 text-amber-800 border-amber-200/70',
       };
     default:
       return {
         label: 'Outros',
         shortLabel: 'Outros',
-        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-        avatarClass: 'bg-slate-200 text-slate-700',
-        dotClass: 'bg-slate-500',
+        badgeClass: 'bg-gray-100 text-[#6B7280] border-[#E5E7EB]',
       };
   }
 }
@@ -124,20 +117,14 @@ export function getCategoryMeta(categoria: ContactCategory) {
 export function getStatusMeta(status: ConversationStatus) {
   switch (status) {
     case 'ABERTO':
-      return { label: 'Aberto', className: 'bg-sky-50 text-sky-700 border-sky-200' };
+      return { label: 'Aberto', className: 'bg-slate-50 text-slate-700 border-[#E5E7EB]' };
     case 'EM_ATENDIMENTO':
-      return { label: 'Em atendimento', className: 'bg-blue-50 text-blue-700 border-blue-200' };
+      return { label: 'Em atendimento', className: 'bg-blue-50/70 text-blue-700 border-blue-200/70' };
     case 'AGUARDANDO_RETORNO':
-      return {
-        label: 'Aguardando retorno',
-        className: 'bg-amber-50 text-amber-700 border-amber-200',
-      };
+      return { label: 'Aguardando retorno', className: 'bg-amber-50/70 text-amber-800 border-amber-200/70' };
     case 'RESOLVIDO':
-      return {
-        label: 'Resolvido',
-        className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      };
+      return { label: 'Resolvido', className: 'bg-emerald-50/70 text-emerald-700 border-emerald-200/70' };
     case 'ARQUIVADO':
-      return { label: 'Arquivado', className: 'bg-slate-100 text-slate-600 border-slate-200' };
+      return { label: 'Arquivado', className: 'bg-gray-100 text-[#6B7280] border-[#E5E7EB]' };
   }
 }

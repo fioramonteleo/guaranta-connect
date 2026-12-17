@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { ConversationList } from '@/components/chat/ConversationList';
@@ -10,36 +11,37 @@ import { NewContactModal } from '@/components/contacts/NewContactModal';
 import { api, extractApiError } from '@/services/api';
 import { useSocket } from '@/contexts/SocketContext';
 import {
+  CategoryFilterOption,
   Contact,
   ContactCategory,
   Conversation,
-  ConversationIndicators,
   ConversationStatus,
   Message,
   QuickReply,
 } from '@/types';
 
-const INITIAL_INDICATORS: ConversationIndicators = {
-  total: 0,
-  unread: 0,
-  inProgress: 0,
-  resolved: 0,
-  archived: 0,
-};
+function matchesActiveCategory(
+  contactCategory: ContactCategory,
+  filter: CategoryFilterOption
+): boolean {
+  if (filter === 'ALL') return true;
+  if (filter === 'FUNCIONARIO') return contactCategory === 'FUNCIONARIO_PREFEITURA';
+  return contactCategory === filter;
+}
 
 export default function HomePage() {
   const { socket } = useSocket();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [indicators, setIndicators] =
-    useState<ConversationIndicators>(INITIAL_INDICATORS);
-  const [loadingConversations, setLoadingConversations] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadingConversations, setLoadingConversations] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'TODOS' | ContactCategory>(
-    'TODOS'
-  );
+  const [selectedCategory, setSelectedCategory] =
+    useState<CategoryFilterOption>('ALL');
+  const [activeLoadedCategory, setActiveLoadedCategory] =
+    useState<CategoryFilterOption | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export default function HomePage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
+  // Card lateral fechado por padrão
   const [contactPanelOpen, setContactPanelOpen] = useState(false);
   const [newContactModalOpen, setNewContactModalOpen] = useState(false);
   const [quickReplies, setQuickReplies] = useState<QuickReply[]>([]);
@@ -56,48 +59,74 @@ export default function HomePage() {
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
 
-  // Debounce da pesquisa (300ms)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const activeLoadedCategoryRef = useRef<CategoryFilterOption | null>(null);
+  activeLoadedCategoryRef.current = activeLoadedCategory;
 
-  const fetchConversations = useCallback(async () => {
-    try {
-      const params: Record<string, string> = {};
-      if (debouncedSearch) params.search = debouncedSearch;
-      if (categoryFilter !== 'TODOS') params.categoria = categoryFilter;
-      if (showArchived) {
-        params.status = 'ARQUIVADO';
-        params.includeArchived = 'true';
+  const showArchivedRef = useRef<boolean>(false);
+  showArchivedRef.current = showArchived;
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef<number>(0);
+
+  // Carregamento manual controlado pelo botão CARREGAR CONVERSAS
+  const loadConversations = useCallback(
+    async (overrideCategory?: CategoryFilterOption, overrideArchived?: boolean) => {
+      const targetCategory = overrideCategory ?? selectedCategory;
+      const targetArchived = overrideArchived ?? showArchived;
+
+      // Cancela requisição anterior para evitar race conditions
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
       }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const seq = ++requestSeqRef.current;
 
-      const res = await api.get<{
-        conversations: Conversation[];
-        indicators: ConversationIndicators;
-      }>('/conversations', { params });
+      setLoadingConversations(true);
+      setLoadError(null);
 
-      setConversations(res.data.conversations);
-      setIndicators(res.data.indicators);
-    } catch (err) {
-      toast.error(extractApiError(err, 'Erro ao carregar conversas.'));
-    } finally {
-      setLoadingConversations(false);
-    }
-  }, [debouncedSearch, categoryFilter, showArchived]);
+      try {
+        const params: Record<string, string> = {
+          category: targetCategory,
+        };
+        if (search.trim()) params.search = search.trim();
+        if (targetArchived) {
+          params.status = 'ARQUIVADO';
+          params.includeArchived = 'true';
+        }
 
-  useEffect(() => {
-    void fetchConversations();
-  }, [fetchConversations]);
+        const res = await api.get<{ conversations: Conversation[] }>(
+          '/conversations',
+          { params, signal: controller.signal }
+        );
 
-  // Carrega respostas rápidas uma vez
+        // Ignora respostas antigas
+        if (seq !== requestSeqRef.current) return;
+
+        setConversations(res.data.conversations);
+        setActiveLoadedCategory(targetCategory);
+        setHasLoaded(true);
+      } catch (err) {
+        if (axios.isCancel(err)) return;
+        if (seq !== requestSeqRef.current) return;
+        const msg = extractApiError(err, 'Erro ao carregar conversas.');
+        setLoadError(msg);
+        toast.error(msg);
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoadingConversations(false);
+        }
+      }
+    },
+    [selectedCategory, search, showArchived]
+  );
+
+  // Carrega respostas rápidas (não carrega conversas!)
   useEffect(() => {
     api
       .get<{ quickReplies: QuickReply[] }>('/settings/quick-replies')
       .then((res) => setQuickReplies(res.data.quickReplies))
-      .catch(() => {
-        // Silencioso; não bloqueia o chat
-      });
+      .catch(() => {});
   }, []);
 
   const fetchMessages = useCallback(async (conversationId: string) => {
@@ -114,7 +143,7 @@ export default function HomePage() {
       setHasMoreMessages(res.data.hasMore);
       setNextCursor(res.data.nextCursor);
     } catch (err) {
-      toast.error(extractApiError(err, 'Erro ao carregar histórico de mensagens.'));
+      toast.error(extractApiError(err, 'Erro ao carregar mensagens.'));
     } finally {
       setLoadingMessages(false);
     }
@@ -163,7 +192,7 @@ export default function HomePage() {
     }
   };
 
-  // Eventos em tempo real via Socket.IO
+  // Sincronização em tempo real respeitando rigorosamente o filtro carregado
   useEffect(() => {
     if (!socket) return;
 
@@ -182,8 +211,23 @@ export default function HomePage() {
     };
 
     const onConversationUpdated = (updated: Conversation) => {
+      const loadedCat = activeLoadedCategoryRef.current;
+      // Não insere nada se o usuário ainda não clicou em Carregar Conversas
+      if (!loadedCat) return;
+
+      const isArchivedFilter = showArchivedRef.current;
+      const matchesArchive = isArchivedFilter
+        ? updated.status === 'ARQUIVADO'
+        : updated.status !== 'ARQUIVADO';
+      const matchesCat =
+        matchesArchive && matchesActiveCategory(updated.contact.categoria, loadedCat);
+
       setConversations((prev) => {
         const exists = prev.some((c) => c.id === updated.id);
+        if (!matchesCat) {
+          // Remove se mudou de categoria ou status e não pertence mais ao filtro ativo
+          return exists ? prev.filter((c) => c.id !== updated.id) : prev;
+        }
         const next = exists
           ? prev.map((c) => (c.id === updated.id ? updated : c))
           : [updated, ...prev];
@@ -193,17 +237,21 @@ export default function HomePage() {
             new Date(a.lastMessageAt).getTime()
         );
       });
-      void fetchConversations();
     };
 
     const onContactUpdated = (updatedContact: Contact) => {
-      setConversations((prev) =>
-        prev.map((c) =>
+      const loadedCat = activeLoadedCategoryRef.current;
+      setConversations((prev) => {
+        const mapped = prev.map((c) =>
           c.contactId === updatedContact.id
             ? { ...c, contact: updatedContact }
             : c
-        )
-      );
+        );
+        if (!loadedCat) return mapped;
+        return mapped.filter((c) =>
+          matchesActiveCategory(c.contact.categoria, loadedCat)
+        );
+      });
     };
 
     socket.on('message:new', onMessageEvent);
@@ -219,9 +267,8 @@ export default function HomePage() {
       socket.off('conversation:updated', onConversationUpdated);
       socket.off('contact:updated', onContactUpdated);
     };
-  }, [socket, fetchConversations]);
+  }, [socket]);
 
-  // Entra/sai da sala da conversa selecionada
   useEffect(() => {
     if (!socket || !selectedId) return;
     socket.emit('conversation:join', selectedId);
@@ -254,13 +301,11 @@ export default function HomePage() {
 
       if (res.data.message.status === 'FAILED') {
         toast.error(
-          res.data.deliveryNote || 'Falha no envio via WhatsApp. Mensagem salva localmente.'
+          res.data.deliveryNote || 'Falha no envio via WhatsApp.'
         );
       } else if (!res.data.whatsappDelivered && res.data.deliveryNote) {
         toast.info(res.data.deliveryNote);
       }
-
-      void fetchConversations();
     } catch (err) {
       toast.error(extractApiError(err, 'Erro ao enviar mensagem.'));
       throw err;
@@ -272,7 +317,7 @@ export default function HomePage() {
     categoria: ContactCategory
   ) => {
     try {
-      const res = await api.patch<{ contact: Contact; conversation?: Conversation }>(
+      const res = await api.patch<{ contact: Contact }>(
         `/contacts/${contactId}/category`,
         { categoria }
       );
@@ -281,7 +326,7 @@ export default function HomePage() {
           c.contactId === contactId ? { ...c, contact: res.data.contact } : c
         )
       );
-      toast.success('Categoria atualizada e salva.');
+      toast.success('Categoria atualizada.');
     } catch (err) {
       toast.error(extractApiError(err, 'Erro ao atualizar categoria.'));
     }
@@ -296,11 +341,16 @@ export default function HomePage() {
         `/conversations/${conversationId}/status`,
         { status }
       );
-      setConversations((prev) =>
-        prev.map((c) => (c.id === conversationId ? res.data.conversation : c))
-      );
-      toast.success('Status da conversa atualizado.');
-      void fetchConversations();
+      setConversations((prev) => {
+        const updated = prev.map((c) =>
+          c.id === conversationId ? res.data.conversation : c
+        );
+        if (!showArchived && status === 'ARQUIVADO') {
+          return updated.filter((c) => c.id !== conversationId);
+        }
+        return updated;
+      });
+      toast.success('Status atualizado.');
     } catch (err) {
       toast.error(extractApiError(err, 'Erro ao atualizar status.'));
     }
@@ -314,10 +364,9 @@ export default function HomePage() {
       setConversations((prev) =>
         prev.map((c) => (c.id === conversationId ? res.data.conversation : c))
       );
-      toast.info('Conversa marcada como não lida.');
-      void fetchConversations();
+      toast.info('Marcada como não lida.');
     } catch (err) {
-      toast.error(extractApiError(err, 'Erro ao marcar como não lida.'));
+      toast.error(extractApiError(err, 'Erro ao atualizar conversa.'));
     }
   };
 
@@ -329,9 +378,8 @@ export default function HomePage() {
       setConversations((prev) =>
         prev.map((c) => (c.id === conversationId ? res.data.conversation : c))
       );
-      void fetchConversations();
     } catch (err) {
-      toast.error(extractApiError(err, 'Erro ao marcar como lida.'));
+      toast.error(extractApiError(err, 'Erro ao atualizar conversa.'));
     }
   };
 
@@ -346,17 +394,25 @@ export default function HomePage() {
   };
 
   const handleNewContactCreated = (newConv: Conversation) => {
+    setHasLoaded(true);
+    setActiveLoadedCategory((prev) => prev ?? 'ALL');
     setConversations((prev) => [newConv, ...prev]);
     setSelectedId(newConv.id);
     setMessages([]);
-    setContactPanelOpen(true);
-    void fetchConversations();
+    setContactPanelOpen(false);
+  };
+
+  const handleToggleArchived = () => {
+    const nextArchived = !showArchived;
+    setShowArchived(nextArchived);
+    if (hasLoaded) {
+      void loadConversations(selectedCategory, nextArchived);
+    }
   };
 
   return (
     <AppShell>
       <div className="flex h-full w-full overflow-hidden">
-        {/* Coluna 1: Lista de conversas (oculta no mobile quando uma conversa está aberta) */}
         <div
           className={`${
             selectedId ? 'hidden md:flex' : 'flex'
@@ -364,21 +420,22 @@ export default function HomePage() {
         >
           <ConversationList
             conversations={conversations}
-            indicators={indicators}
+            hasLoaded={hasLoaded}
             selectedId={selectedId}
             loading={loadingConversations}
+            error={loadError}
             search={search}
             onSearchChange={setSearch}
-            categoryFilter={categoryFilter}
-            onCategoryFilterChange={setCategoryFilter}
+            selectedCategory={selectedCategory}
+            onSelectedCategoryChange={setSelectedCategory}
+            onLoadConversations={() => void loadConversations()}
             showArchived={showArchived}
-            onToggleArchived={() => setShowArchived((v) => !v)}
+            onToggleArchived={handleToggleArchived}
             onSelect={(c) => void handleSelectConversation(c)}
             onOpenNewContact={() => setNewContactModalOpen(true)}
           />
         </div>
 
-        {/* Coluna 2: Área de Chat */}
         <div
           className={`${
             selectedId ? 'flex' : 'hidden md:flex'
@@ -406,7 +463,6 @@ export default function HomePage() {
           />
         </div>
 
-        {/* Coluna 3: Card do Contato (retrátil) */}
         {selectedConversation && (
           <ContactCard
             contact={selectedConversation.contact}

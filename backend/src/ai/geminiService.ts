@@ -1,7 +1,10 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
-import { extractedContactResultSchema } from '../validators/schemas';
+import {
+  aiAutoAnalysisResultSchema,
+  extractedContactResultSchema,
+} from '../validators/schemas';
 
 export interface ConversationMessageForAi {
   direcao: string;
@@ -15,6 +18,13 @@ export interface ExtractedContactData {
   data_nascimento: string | null;
   observacoes: string | null;
   conflitos: string[];
+}
+
+export interface AutoAnalysisResult {
+  category: string;
+  numero_conta: string | null;
+  cpf: string | null;
+  data_nascimento: string | null;
 }
 
 export class GeminiService {
@@ -257,6 +267,92 @@ ${transcript || '(Sem mensagens)'}`;
       data_nascimento: validated.data_nascimento || null,
       observacoes: validated.observacoes || null,
       conflitos: validated.conflitos || [],
+    };
+  }
+
+  public async classifyAndExtractConversation(params: {
+    messages: ConversationMessageForAi[];
+    phone?: string;
+    timeoutMs?: number;
+  }): Promise<AutoAnalysisResult> {
+    const ai = this.getClient();
+    const model = this.getModel();
+
+    const transcript = params.messages
+      .slice(-25)
+      .map((m) => {
+        const role = m.direcao === 'INBOUND' ? 'Cidadão/Contato' : 'Atendente';
+        return `${role}: ${m.conteudo}`;
+      })
+      .join('\n');
+
+    const prompt = `Analise o conjunto de mensagens abaixo de uma conversa de atendimento do Município de Guarantã - SP.
+
+TAREFA 1 — CLASSIFICAÇÃO (campo "category"):
+Classifique em EXATAMENTE uma das opções: "Funcionário", "CLT", "CDHU" ou "Outros".
+- "Funcionário": servidor público municipal, prefeitura, matrícula funcional, folha de pagamento, holerite, férias de servidor, Departamento Pessoal, RH municipal, secretaria, setor público.
+- "CLT": carteira de trabalho, registro CLT, vínculo empregatício privado, FGTS, rescisão trabalhista, contrato de trabalho privado, direitos trabalhistas CLT.
+- "CDHU": habitação, moradia, parcela habitacional, número da conta CDHU, segunda via de parcela, financiamento habitacional, prestação, emissão de parcela.
+- "Outros": quando não houver elementos suficientes para enquadrar nas demais categorias (ex: horário de atendimento, protocolo geral, dúvidas gerais).
+Considere sempre o contexto completo da conversa, nunca uma palavra isolada fora de contexto.
+
+TAREFA 2 — EXTRAÇÃO DE DADOS CADASTRAIS (podem estar em mensagens separadas):
+- "numero_conta": número da conta CDHU/habitacional identificado pelo contexto (preserve zeros à esquerda; nunca confunda com telefone ${params.phone || ''} ou CPF). Retorne null se não encontrado.
+- "cpf": CPF com 11 dígitos formatado como 000.000.000-00 (reconheça tanto 123.456.789-00 quanto 12345678900). Nunca confunda com telefone. Retorne null se não encontrado.
+- "data_nascimento": data de nascimento formatada como DD/MM/AAAA (reconheça 15/04/1980, 15-04-1980, "15 de abril de 1980", etc.). Retorne null se não encontrada.
+
+Retorne APENAS um único objeto JSON válido, sem Markdown e sem explicações.
+
+Histórico da conversa:
+${transcript || '(Sem mensagens)'}`;
+
+    const timeoutMs = params.timeoutMs ?? env.aiCallTimeoutMs;
+
+    const callPromise = this.generateWithFallback(ai, {
+      model,
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            category: { type: Type.STRING },
+            numero_conta: { type: Type.STRING, nullable: true },
+            cpf: { type: Type.STRING, nullable: true },
+            data_nascimento: { type: Type.STRING, nullable: true },
+          },
+          required: ['category', 'numero_conta', 'cpf', 'data_nascimento'],
+        },
+      },
+    });
+
+    let timer: NodeJS.Timeout | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('Tempo limite excedido na chamada à API Gemini.')),
+        timeoutMs
+      );
+    });
+
+    const { response } = await Promise.race([callPromise, timeoutPromise]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+
+    const rawText = response.text?.trim() || '{}';
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(rawText);
+    } catch {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      parsedJson = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
+    }
+
+    const validated = aiAutoAnalysisResultSchema.parse(parsedJson);
+    return {
+      category: validated.category,
+      numero_conta: validated.numero_conta ?? null,
+      cpf: validated.cpf ?? null,
+      data_nascimento: validated.data_nascimento ?? null,
     };
   }
 }

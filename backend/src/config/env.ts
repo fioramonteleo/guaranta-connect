@@ -26,4 +26,8 @@ export const env = {
   ),
   whatsappAutoInit: process.env.WHATSAPP_AUTO_INIT === 'true',
   lgpdRetentionDays: Number(process.env.LGPD_RETENTION_DAYS || 365),
+  cronTimezone: process.env.CRON_TIMEZONE || 'America/Sao_Paulo',
+  aiCronEnabled: process.env.AI_CRON_ENABLED !== 'false',
+  aiCronMaxConversations: Number(process.env.AI_CRON_MAX_CONVERSATIONS || 10),
+  aiCallTimeoutMs: Number(process.env.AI_CALL_TIMEOUT_MS || 20000),
 };

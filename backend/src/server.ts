@@ -6,6 +6,10 @@ import { prisma } from './database/prisma';
 import { socketManager } from './sockets/socketManager';
 import { whatsappService } from './whatsapp/baileysService';
 import { handleIncomingWhatsAppMessage } from './services/messageService';
+import {
+  startAiClassificationCron,
+  stopAiClassificationCron,
+} from './jobs/aiClassificationJob';
 
 async function bootstrap() {
   await prisma.$connect();
@@ -24,11 +28,13 @@ async function bootstrap() {
       { host: env.host, port: env.port, env: env.nodeEnv },
       `Guarantã Connect Backend iniciado em http://${env.host}:${env.port}`
     );
+    startAiClassificationCron();
     void whatsappService.tryAutoRestoreSession();
   });
 
   const shutdown = async () => {
     logger.info('Encerrando servidor Guarantã Connect...');
+    stopAiClassificationCron();
     await whatsappService.disconnect(false);
     await prisma.$disconnect();
     server.close(() => {
