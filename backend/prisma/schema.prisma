@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  nome          String
+  email         String         @unique
+  senha_hash    String
+  perfil        String         @default("ATENDENTE") // ADMIN | ATENDENTE | SUPERVISOR
+  ativo         Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  conversations Conversation[] @relation("AssignedUser")
+  auditLogs     AuditLog[]
+
+  @@index([email])
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  slug      String    @unique // FUNCIONARIO_PREFEITURA | CDHU | OUTROS
+  nome      String    @unique
+  cor       String    // blue | amber | gray
+  descricao String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  contacts  Contact[]
+}
+
+model Contact {
+  id             String         @id @default(cuid())
+  nome           String
+  telefone       String         @unique
+  categoria      String         @default("OUTROS") // FUNCIONARIO_PREFEITURA | CDHU | OUTROS
+  categoryId     String?
+  cpf            String?
+  numeroConta    String?
+  dataNascimento String?
+  matricula      String?
+  setor          String?
+  observacoes    String?
+  arquivado      Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  categoryRef    Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  conversations  Conversation[]
+
+  @@index([nome])
+  @@index([telefone])
+  @@index([categoria])
+  @@index([cpf])
+  @@index([numeroConta])
+  @@index([matricula])
+}
+
+model Conversation {
+  id             String          @id @default(cuid())
+  contactId      String          @unique
+  status         String          @default("ABERTO") // ABERTO | EM_ATENDIMENTO | AGUARDANDO_RETORNO | RESOLVIDO | ARQUIVADO
+  unreadCount    Int             @default(0)
+  lastMessageAt  DateTime        @default(now())
+  assignedUserId String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  contact        Contact         @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedUser   User?           @relation("AssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  messages       Message[]
+  aiInteractions AiInteraction[]
+
+  @@index([status])
+  @@index([lastMessageAt])
+  @@index([assignedUserId])
+}
+
+model Message {
+  id                String       @id @default(cuid())
+  conversationId    String
+  whatsappMessageId String?      @unique
+  conteudo          String
+  tipo              String       @default("TEXT") // TEXT | SYSTEM | IMAGE | DOCUMENT | AUDIO
+  direcao           String       // INBOUND | OUTBOUND | SYSTEM
+  status            String       @default("SENT") // PENDING | SENT | DELIVERED | READ | FAILED
+  timestamp         DateTime     @default(now())
+  createdAt         DateTime     @default(now())
+
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, timestamp])
+  @@index([whatsappMessageId])
+}
+
+model AiInteraction {
+  id             String       @id @default(cuid())
+  conversationId String
+  tipo           String       // SUGGEST_REPLY | EXTRACT_CONTACT_DATA
+  resultado      String
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+model QuickReply {
+  id        String   @id @default(cuid())
+  titulo    String   @unique
+  atalho    String   @unique
+  categoria String?  // null = todas | CDHU | FUNCIONARIO_PREFEITURA | OUTROS
+  conteudo  String
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  acao      String
+  entidade  String
+  entidadeId String?
+  detalhes  String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entidade])
+}
