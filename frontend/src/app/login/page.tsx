@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, Lock, User, Loader2 } from 'lucide-react';
+import { Lock, User, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { extractApiError } from '@/services/api';
 
@@ -42,30 +42,27 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 py-10">
-      <div className="w-full max-w-sm rounded-xl border border-[#E5E7EB] bg-white p-8 shadow-xs">
-        <div className="flex flex-col items-center text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
-            <Building2 className="h-5 w-5" />
-          </div>
-          <h1 className="mt-4 text-lg font-semibold tracking-tight text-[#1F2937]">
+    <div className="flex min-h-screen items-center justify-center bg-[#f0f2f5] px-4 py-10">
+      <div className="w-full max-w-sm rounded border border-[#d1d7db] bg-white p-7">
+        <div className="mb-6">
+          <h1 className="text-lg font-semibold text-[#111b21]">
             Guarantã Connect
           </h1>
-          <p className="mt-1 text-xs text-[#6B7280]">
-            Central Institucional de Atendimento — Município de Guarantã
+          <p className="mt-1 text-xs text-[#667781]">
+            Central de Atendimento — Município de Guarantã
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} autoComplete="off" className="mt-7 space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           <div>
             <label
               htmlFor="login-username"
-              className="mb-1.5 block text-xs font-medium text-[#1F2937]"
+              className="mb-1 block text-xs font-medium text-[#3b4a54]"
             >
               Usuário
             </label>
             <div className="relative">
-              <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+              <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667781]" />
               <input
                 id="login-username"
                 name="gc_username"
@@ -75,7 +72,7 @@ export default function LoginPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Digite seu usuário"
-                className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2.5 pl-9 pr-3 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] bg-white py-2 pl-9 pr-3 text-sm text-[#111b21] placeholder:text-[#8696a0] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </div>
@@ -83,12 +80,12 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="login-password"
-              className="mb-1.5 block text-xs font-medium text-[#1F2937]"
+              className="mb-1 block text-xs font-medium text-[#3b4a54]"
             >
               Senha
             </label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667781]" />
               <input
                 id="login-password"
                 name="gc_password"
@@ -98,7 +95,7 @@ export default function LoginPage() {
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
                 placeholder="Digite sua senha"
-                className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2.5 pl-9 pr-3 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] bg-white py-2 pl-9 pr-3 text-sm text-[#111b21] placeholder:text-[#8696a0] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </div>
@@ -106,7 +103,7 @@ export default function LoginPage() {
           {errorMsg && (
             <p
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50/70 px-3 py-2 text-xs text-red-700"
+              className="rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
             >
               {errorMsg}
             </p>
@@ -115,7 +112,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] py-2.5 text-sm font-medium text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded bg-[#2563EB] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Entrar

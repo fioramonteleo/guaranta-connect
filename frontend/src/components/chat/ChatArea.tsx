@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Send,
-  Sparkles,
   PanelRight,
   MoreVertical,
   ArrowLeft,
@@ -18,6 +17,7 @@ import {
   MailOpen,
   Mail,
   MessageSquare,
+  Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -136,7 +136,7 @@ export function ChatArea({
       toast.success('Sugestão inserida. Revise antes de enviar.');
     } catch (err) {
       toast.error(
-        extractApiError(err, 'Não foi possível gerar sugestão com a IA.')
+        extractApiError(err, 'Não foi possível gerar sugestão no momento.')
       );
     } finally {
       setSuggestingAi(false);
@@ -160,16 +160,16 @@ export function ChatArea({
 
   if (!conversation) {
     return (
-      <section className="hidden md:flex flex-1 flex-col items-center justify-center bg-[#F8FAFC] px-8 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#6B7280]">
-          <MessageSquare className="h-5 w-5" strokeWidth={1.75} />
-        </div>
-        <h2 className="mt-4 text-sm font-semibold text-[#1F2937]">
+      <section className="hidden md:flex flex-1 flex-col items-center justify-center bg-[#f0f2f5] px-8 text-center">
+        <MessageSquare
+          className="h-10 w-10 text-[#8696a0]"
+          strokeWidth={1.25}
+        />
+        <h2 className="mt-4 text-base font-normal text-[#41525d]">
           Guarantã Connect
         </h2>
-        <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#6B7280]">
-          Carregue e selecione uma conversa à esquerda para visualizar o
-          histórico e realizar o atendimento.
+        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-[#667781]">
+          Selecione uma conversa à esquerda para visualizar o histórico e responder.
         </p>
       </section>
     );
@@ -182,15 +182,15 @@ export function ChatArea({
   let lastDateLabel = '';
 
   return (
-    <section className="flex h-full min-w-0 flex-1 flex-col bg-[#F8FAFC]">
-      {/* Cabeçalho enxuto */}
-      <header className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-4 py-3 shrink-0">
+    <section className="flex h-full min-w-0 flex-1 flex-col bg-[#efeae2]">
+      {/* Cabeçalho estilo WhatsApp Web */}
+      <header className="flex h-14 items-center justify-between gap-3 border-b border-[#d1d7db] bg-[#f0f2f5] px-4 shrink-0">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onBackMobile}
             aria-label="Voltar para lista"
-            className="rounded-lg p-1.5 text-[#6B7280] hover:bg-[#F8FAFC] md:hidden"
+            className="rounded p-1.5 text-[#54656f] hover:bg-[#e4e7ea] md:hidden"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -198,17 +198,16 @@ export function ChatArea({
           <DefaultContactAvatar size="md" />
 
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-[#1F2937]">
+            <h2 className="truncate text-[15px] font-medium text-[#111b21] leading-tight">
               {conversation.contact.nome}
             </h2>
-            <p className="truncate text-xs text-[#6B7280]">
+            <p className="truncate text-xs text-[#667781]">
               {formatPhone(conversation.contact.telefone)}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Seletor discreto de categoria */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <select
             aria-label="Categoria do contato"
             value={conversation.contact.categoria}
@@ -218,7 +217,7 @@ export function ChatArea({
                 e.target.value as ContactCategory
               )
             }
-            className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+            className="rounded border border-[#d1d7db] bg-white px-2.5 py-1 text-xs text-[#111b21] focus:border-[#2563EB] focus:outline-none"
           >
             <option value="FUNCIONARIO_PREFEITURA">Funcionário</option>
             <option value="CLT">CLT</option>
@@ -226,36 +225,35 @@ export function ChatArea({
             <option value="OUTROS">Outros</option>
           </select>
 
-          {/* Botão abrir/fechar Card do Contato */}
           <button
             type="button"
             onClick={onToggleContactPanel}
-            title={contactPanelOpen ? 'Fechar Card do Contato' : 'Abrir Card do Contato'}
-            className={`rounded-lg border p-2 transition ${
+            title={contactPanelOpen ? 'Fechar dados do contato' : 'Dados do contato'}
+            aria-label="Dados do contato"
+            className={`rounded p-2 transition-colors ${
               contactPanelOpen
-                ? 'border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]'
-                : 'border-[#E5E7EB] bg-white text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]'
+                ? 'bg-[#d9e2ec] text-[#111b21]'
+                : 'text-[#54656f] hover:bg-[#e4e7ea] hover:text-[#111b21]'
             }`}
           >
-            <PanelRight className="h-4 w-4" strokeWidth={1.75} />
+            <PanelRight className="h-[18px] w-[18px]" strokeWidth={1.75} />
           </button>
 
-          {/* Menu discreto para ações adicionais (status, não lida, arquivar) */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="Mais opções"
-              className="rounded-lg border border-[#E5E7EB] bg-white p-2 text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]"
+              className="rounded p-2 text-[#54656f] hover:bg-[#e4e7ea] hover:text-[#111b21]"
             >
-              <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+              <MoreVertical className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 rounded-lg border border-[#E5E7EB] bg-white py-1.5 shadow-sm z-30">
-                <div className="border-b border-[#E5E7EB] px-3 py-2">
-                  <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                    Status do atendimento
+              <div className="absolute right-0 mt-1 w-52 rounded border border-[#d1d7db] bg-white py-1 shadow-md z-30">
+                <div className="border-b border-[#e9edef] px-3 py-2">
+                  <label className="mb-1 block text-[10px] font-medium uppercase text-[#667781]">
+                    Status
                   </label>
                   <select
                     value={conversation.status}
@@ -266,7 +264,7 @@ export function ChatArea({
                         e.target.value as ConversationStatus
                       );
                     }}
-                    className="w-full rounded border border-[#E5E7EB] bg-white px-2 py-1 text-xs text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                    className="w-full rounded border border-[#d1d7db] bg-white px-2 py-1 text-xs text-[#111b21] focus:outline-none"
                   >
                     <option value="ABERTO">Aberto</option>
                     <option value="EM_ATENDIMENTO">Em atendimento</option>
@@ -286,16 +284,16 @@ export function ChatArea({
                       void onMarkUnread(conversation.id);
                     }
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-[#1F2937] hover:bg-[#F8FAFC]"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-[#111b21] hover:bg-[#f0f2f5]"
                 >
                   {conversation.unreadCount > 0 ? (
                     <>
-                      <MailOpen className="h-3.5 w-3.5 text-[#6B7280]" />
+                      <MailOpen className="h-3.5 w-3.5 text-[#54656f]" />
                       Marcar como lida
                     </>
                   ) : (
                     <>
-                      <Mail className="h-3.5 w-3.5 text-[#6B7280]" />
+                      <Mail className="h-3.5 w-3.5 text-[#54656f]" />
                       Marcar como não lida
                     </>
                   )}
@@ -304,16 +302,16 @@ export function ChatArea({
                 <button
                   type="button"
                   onClick={() => void handleArchiveWithConfirm()}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-[#1F2937] hover:bg-[#F8FAFC]"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-[#111b21] hover:bg-[#f0f2f5]"
                 >
                   {conversation.status === 'ARQUIVADO' ? (
                     <>
-                      <RotateCcw className="h-3.5 w-3.5 text-[#6B7280]" />
+                      <RotateCcw className="h-3.5 w-3.5 text-[#54656f]" />
                       Reabrir conversa
                     </>
                   ) : (
                     <>
-                      <Archive className="h-3.5 w-3.5 text-[#6B7280]" />
+                      <Archive className="h-3.5 w-3.5 text-[#54656f]" />
                       Arquivar conversa
                     </>
                   )}
@@ -324,11 +322,11 @@ export function ChatArea({
         </div>
       </header>
 
-      {/* Histórico de mensagens */}
+      {/* Histórico de mensagens estilo WhatsApp Web */}
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-5 py-5 space-y-3"
+        className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 space-y-1.5"
       >
         {hasMoreMessages && (
           <div className="flex justify-center pb-2">
@@ -336,7 +334,7 @@ export function ChatArea({
               type="button"
               disabled={loadingMore}
               onClick={onLoadMore}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-1 text-xs font-medium text-[#6B7280] hover:bg-[#F8FAFC] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded bg-white/90 px-3 py-1 text-xs text-[#54656f] shadow-xs hover:bg-white disabled:opacity-50"
             >
               {loadingMore && <Loader2 className="h-3 w-3 animate-spin" />}
               Carregar mensagens anteriores
@@ -346,13 +344,13 @@ export function ChatArea({
 
         {loadingMessages ? (
           <div className="flex h-full items-center justify-center">
-            <Loader2 className="h-5 w-5 animate-spin text-[#2563EB]" />
+            <Loader2 className="h-5 w-5 animate-spin text-[#54656f]" />
           </div>
         ) : messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <p className="text-xs text-[#6B7280]">
+            <span className="rounded bg-white/85 px-3 py-1.5 text-xs text-[#54656f]">
               Nenhuma mensagem registrada nesta conversa.
-            </p>
+            </span>
           </div>
         ) : (
           messages.map((msg) => {
@@ -368,15 +366,15 @@ export function ChatArea({
               <React.Fragment key={msg.id}>
                 {showDateSeparator && (
                   <div className="flex justify-center py-2">
-                    <span className="rounded-full border border-[#E5E7EB] bg-white px-3 py-0.5 text-[11px] text-[#6B7280]">
+                    <span className="rounded bg-white/90 px-2.5 py-1 text-[11px] text-[#54656f] shadow-2xs">
                       {dateLabel}
                     </span>
                   </div>
                 )}
 
                 {isSystem ? (
-                  <div className="flex justify-center">
-                    <span className="rounded-md bg-[#E5E7EB]/60 px-3 py-1 text-xs text-[#6B7280]">
+                  <div className="flex justify-center py-1">
+                    <span className="rounded bg-white/80 px-2.5 py-1 text-xs text-[#54656f]">
                       {msg.conteudo}
                     </span>
                   </div>
@@ -385,26 +383,18 @@ export function ChatArea({
                     className={`flex ${isOutbound ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
-                      className={`max-w-[82%] sm:max-w-[70%] rounded-xl px-3.5 py-2.5 ${
+                      className={`max-w-[82%] sm:max-w-[65%] rounded-md px-3 py-1.5 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
                         isFailed
-                          ? 'bg-red-50 text-red-800 border border-red-200'
+                          ? 'bg-red-50 text-red-900 border border-red-200'
                           : isOutbound
-                          ? 'bg-[#2563EB] text-white'
-                          : 'bg-white text-[#1F2937] border border-[#E5E7EB]'
+                          ? 'bg-[#d9fdd3] text-[#111b21]'
+                          : 'bg-white text-[#111b21]'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                      <p className="whitespace-pre-wrap break-words text-[14px] leading-[19px]">
                         {msg.conteudo}
                       </p>
-                      <div
-                        className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
-                          isFailed
-                            ? 'text-red-600'
-                            : isOutbound
-                            ? 'text-blue-100'
-                            : 'text-[#6B7280]'
-                        }`}
-                      >
+                      <div className="mt-0.5 flex items-center justify-end gap-1 text-[10.5px] text-[#667781]">
                         <span>{formatShortTime(msg.timestamp)}</span>
                         {isOutbound && (
                           <>
@@ -416,10 +406,10 @@ export function ChatArea({
                             )}
                             {(msg.status === 'DELIVERED' ||
                               msg.status === 'READ') && (
-                              <CheckCheck className="h-3.5 w-3.5" />
+                              <CheckCheck className="h-3.5 w-3.5 text-[#53bdeb]" />
                             )}
                             {msg.status === 'FAILED' && (
-                              <span className="inline-flex items-center gap-0.5">
+                              <span className="inline-flex items-center gap-0.5 text-red-600">
                                 <AlertCircle className="h-3 w-3" />
                                 Falha
                               </span>
@@ -438,26 +428,26 @@ export function ChatArea({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Barra de envio */}
-      <div className="relative border-t border-[#E5E7EB] bg-white px-4 py-3 shrink-0">
+      {/* Barra de envio estilo WhatsApp Web */}
+      <div className="relative border-t border-[#d1d7db] bg-[#f0f2f5] px-3 py-2.5 shrink-0">
         {quickRepliesOpen && (
-          <div className="absolute bottom-full left-4 mb-2 w-80 max-w-[calc(100%-2rem)] rounded-lg border border-[#E5E7EB] bg-white p-2 shadow-sm z-20">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] px-2 pb-1.5 mb-1">
-              <span className="text-xs font-medium text-[#1F2937]">
-                Respostas Rápidas
+          <div className="absolute bottom-full left-3 mb-2 w-80 max-w-[calc(100%-1.5rem)] rounded border border-[#d1d7db] bg-white p-2 shadow-md z-20">
+            <div className="flex items-center justify-between border-b border-[#e9edef] px-2 pb-1.5 mb-1">
+              <span className="text-xs font-medium text-[#111b21]">
+                Respostas rápidas
               </span>
               <button
                 type="button"
                 onClick={() => setQuickRepliesOpen(false)}
-                className="text-[11px] text-[#6B7280] hover:text-[#1F2937]"
+                className="text-[11px] text-[#667781] hover:text-[#111b21]"
               >
                 Fechar
               </button>
             </div>
-            <div className="max-h-52 overflow-y-auto space-y-1">
+            <div className="max-h-52 overflow-y-auto divide-y divide-[#f0f2f5]">
               {filteredQuickReplies.length === 0 ? (
-                <p className="px-2 py-3 text-center text-xs text-[#6B7280]">
-                  Nenhuma resposta rápida configurada.
+                <p className="px-2 py-3 text-center text-xs text-[#667781]">
+                  Nenhuma resposta rápida cadastrada.
                 </p>
               ) : (
                 filteredQuickReplies.map((qr) => (
@@ -468,17 +458,17 @@ export function ChatArea({
                       setDraft(qr.conteudo);
                       setQuickRepliesOpen(false);
                     }}
-                    className="w-full rounded-md px-2.5 py-2 text-left transition hover:bg-[#F8FAFC]"
+                    className="w-full px-2 py-2 text-left hover:bg-[#f5f6f6]"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-[#1F2937]">
+                      <span className="text-xs font-medium text-[#111b21]">
                         {qr.titulo}
                       </span>
-                      <span className="rounded bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-mono text-[#6B7280]">
+                      <span className="text-[10px] font-mono text-[#667781]">
                         {qr.atalho}
                       </span>
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] text-[#6B7280]">
+                    <p className="mt-0.5 line-clamp-2 text-[11px] text-[#667781]">
                       {qr.conteudo}
                     </p>
                   </button>
@@ -488,44 +478,39 @@ export function ChatArea({
           </div>
         )}
 
-        <div className="mb-2 flex items-center gap-2">
+        <div className="flex items-end gap-2">
           <button
             type="button"
             onClick={() => setQuickRepliesOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs text-[#6B7280] transition hover:bg-[#F8FAFC] hover:text-[#1F2937]"
+            title="Respostas rápidas"
+            aria-label="Respostas rápidas"
+            className="flex h-10 w-9 shrink-0 items-center justify-center rounded text-[#54656f] hover:bg-[#e4e7ea] hover:text-[#111b21]"
           >
-            <Zap className="h-3.5 w-3.5" />
-            Respostas rápidas
+            <Zap className="h-[18px] w-[18px]" strokeWidth={1.75} />
           </button>
 
           <button
             type="button"
             onClick={() => void handleSuggestAi()}
             disabled={suggestingAi}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs text-[#2563EB] transition hover:bg-[#EFF6FF] disabled:opacity-60"
+            title="Sugerir resposta automática"
+            aria-label="Sugerir resposta"
+            className="flex h-10 w-9 shrink-0 items-center justify-center rounded text-[#54656f] hover:bg-[#e4e7ea] hover:text-[#111b21] disabled:opacity-50"
           >
             {suggestingAi ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Gerando sugestão...
-              </>
+              <Loader2 className="h-[18px] w-[18px] animate-spin" />
             ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5" />
-                Sugerir resposta com IA
-              </>
+              <Wand2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
             )}
           </button>
-        </div>
 
-        <div className="flex items-end gap-2">
           <textarea
-            rows={2}
+            rows={1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Digite uma mensagem..."
-            className="max-h-36 min-h-[42px] flex-1 resize-none rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#1F2937] placeholder:text-[#9CA3AF] focus:border-[#2563EB] focus:bg-white focus:outline-none"
+            placeholder="Digite uma mensagem"
+            className="max-h-32 min-h-[40px] flex-1 resize-none rounded-md bg-white px-3.5 py-2 text-[14px] text-[#111b21] placeholder:text-[#667781] focus:outline-none"
           />
 
           <button
@@ -533,14 +518,13 @@ export function ChatArea({
             onClick={() => void handleSend()}
             disabled={sending || !draft.trim()}
             aria-label="Enviar mensagem"
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-4 text-xs font-medium text-white transition hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#2563EB] text-white transition-colors hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {sending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Send className="h-4 w-4" />
             )}
-            <span className="hidden sm:inline">Enviar</span>
           </button>
         </div>
       </div>

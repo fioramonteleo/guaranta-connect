@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
-  Sparkles,
   Copy,
   Check,
   Save,
@@ -11,6 +10,7 @@ import {
   ClipboardList,
   AlertTriangle,
   RefreshCw,
+  Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Contact, ContactDivergence, ExtractedContactData } from '@/types';
@@ -71,9 +71,6 @@ export function ContactCard({
     setRemoteUpdatePending(false);
   };
 
-  // Sincronização inteligente com atualizações em tempo real (Socket.IO / IA Cron):
-  // Se trocou de contato, reinicia; se é o mesmo contato e o usuário está editando,
-  // NÃO sobrescreve — exibe aviso para reconciliar.
   useEffect(() => {
     if (prevContactIdRef.current !== contact.id) {
       prevContactIdRef.current = contact.id;
@@ -90,7 +87,6 @@ export function ContactCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contact]);
 
-  // Busca divergências pendentes da IA para este contato
   useEffect(() => {
     if (!open) return;
     api
@@ -168,14 +164,14 @@ export function ContactCard({
       if (filledFields.length > 0) {
         setIsDirty(true);
         setAiPreviewNotice(
-          `Preenchido pela IA (${filledFields.join(', ')}). Revise e salve.`
+          `Preenchido automaticamente (${filledFields.join(', ')}). Revise e salve.`
         );
       } else {
         setAiPreviewNotice('Nenhum dado novo encontrado no histórico.');
       }
     } catch (err) {
       toast.error(
-        extractApiError(err, 'Não foi possível extrair dados com a IA.')
+        extractApiError(err, 'Não foi possível extrair dados no momento.')
       );
     } finally {
       setExtracting(false);
@@ -195,7 +191,7 @@ export function ContactCard({
       onSaved(res.data.contact);
       if (action === 'ACEITO') {
         applyContactToForm(res.data.contact);
-        toast.success('Dado atualizado conforme revisão.');
+        toast.success('Dado atualizado.');
       } else {
         toast.info('Divergência descartada.');
       }
@@ -232,42 +228,45 @@ export function ContactCard({
   };
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-[#E5E7EB] bg-white lg:static lg:z-0 lg:w-[27%] lg:min-w-[310px] lg:max-w-[370px] shrink-0">
-      {/* Topo do card */}
-      <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] px-5 py-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <DefaultContactAvatar size="md" />
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-[#1F2937]">
-              {contact.nome}
-            </h3>
-            <p className="text-xs text-[#6B7280]">{formatPhone(contact.telefone)}</p>
-            <span
-              className={`mt-1 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${cat.badgeClass}`}
-            >
-              {cat.label}
-            </span>
-          </div>
-        </div>
-
+    <aside className="fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-[#d1d7db] bg-white lg:static lg:z-0 lg:w-[340px] shrink-0">
+      {/* Cabeçalho estilo WhatsApp */}
+      <div className="flex h-14 items-center justify-between border-b border-[#e9edef] bg-[#f0f2f5] px-4 shrink-0">
+        <span className="text-[14px] font-medium text-[#111b21]">
+          Dados do contato
+        </span>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fechar Card do Contato"
-          className="rounded-lg p-1.5 text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]"
+          aria-label="Fechar dados do contato"
+          className="rounded p-1.5 text-[#54656f] hover:bg-[#e4e7ea] hover:text-[#111b21]"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Aviso de reconciliação quando atualização em tempo real chega durante edição */}
+      {/* Identificação do contato */}
+      <div className="flex items-center gap-3 border-b border-[#e9edef] px-4 py-3.5">
+        <DefaultContactAvatar size="md" />
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-medium text-[#111b21]">
+            {contact.nome}
+          </h3>
+          <p className="text-xs text-[#667781]">{formatPhone(contact.telefone)}</p>
+          <span
+            className={`mt-1 inline-block rounded border px-1.5 py-[1px] text-[10px] font-medium ${cat.badgeClass}`}
+          >
+            {cat.label}
+          </span>
+        </div>
+      </div>
+
       {remoteUpdatePending && (
-        <div className="border-b border-[#E5E7EB] bg-[#EFF6FF] px-5 py-2.5 text-xs text-[#1D4ED8] flex items-center justify-between gap-2">
+        <div className="border-b border-[#e9edef] bg-[#f0f2f5] px-4 py-2 text-xs text-[#111b21] flex items-center justify-between gap-2">
           <span>Dados atualizados em segundo plano.</span>
           <button
             type="button"
             onClick={() => applyContactToForm(contact)}
-            className="inline-flex items-center gap-1 font-semibold underline"
+            className="inline-flex items-center gap-1 font-medium text-[#2563EB] underline"
           >
             <RefreshCw className="h-3 w-3" />
             Aplicar
@@ -275,35 +274,34 @@ export function ContactCard({
         </div>
       )}
 
-      {/* Divergências detectadas pela IA aguardando revisão humana */}
       {divergences.length > 0 && (
-        <div className="border-b border-[#E5E7EB] bg-amber-50/70 px-5 py-3 space-y-2">
+        <div className="border-b border-[#e9edef] bg-amber-50/70 px-4 py-2.5 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-medium text-amber-900">
             <AlertTriangle className="h-3.5 w-3.5" />
-            Divergência detectada pela IA
+            Divergência pendente de revisão
           </div>
           {divergences.map((div) => (
             <div
               key={div.id}
-              className="rounded-md border border-amber-200 bg-white p-2.5 text-[11px] text-[#1F2937]"
+              className="rounded border border-amber-200 bg-white p-2 text-[11px] text-[#111b21]"
             >
               <p>
-                <span className="font-medium uppercase">{div.campo}:</span> atual{' '}
-                <span className="font-mono">{div.valorAtual}</span> → sugerido{' '}
+                <span className="font-medium uppercase">{div.campo}:</span>{' '}
+                <span className="font-mono">{div.valorAtual}</span> →{' '}
                 <span className="font-mono font-semibold">{div.valorSugerido}</span>
               </p>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-1.5 flex gap-2">
                 <button
                   type="button"
                   onClick={() => void handleResolveDivergence(div.id, 'ACEITO')}
-                  className="rounded bg-[#2563EB] px-2 py-1 text-[10px] font-medium text-white hover:bg-[#1D4ED8]"
+                  className="rounded bg-[#2563EB] px-2 py-0.5 text-[10px] font-medium text-white"
                 >
-                  Aceitar novo
+                  Aceitar
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleResolveDivergence(div.id, 'DESCARTADO')}
-                  className="rounded border border-[#E5E7EB] px-2 py-1 text-[10px] text-[#6B7280] hover:bg-[#F8FAFC]"
+                  className="rounded border border-[#d1d7db] px-2 py-0.5 text-[10px] text-[#54656f]"
                 >
                   Manter atual
                 </button>
@@ -313,40 +311,40 @@ export function ContactCard({
         </div>
       )}
 
-      {/* Ação discreta PREENCHER COM IA */}
-      <div className="border-b border-[#E5E7EB] bg-[#F8FAFC] px-5 py-2.5">
+      {/* Extração discreta */}
+      <div className="border-b border-[#e9edef] px-4 py-2">
         <button
           type="button"
           onClick={() => void handleFillWithAi()}
           disabled={extracting}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#2563EB] transition hover:bg-[#EFF6FF] disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-1.5 rounded border border-[#d1d7db] bg-white px-3 py-1.5 text-xs font-medium text-[#3b4a54] hover:bg-[#f0f2f5] disabled:opacity-60"
         >
           {extracting ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Analisando com IA...
+              Analisando histórico...
             </>
           ) : (
             <>
-              <Sparkles className="h-3.5 w-3.5" />
-              Preencher com IA
+              <Wand2 className="h-3.5 w-3.5" />
+              Extrair dados da conversa
             </>
           )}
         </button>
         {aiPreviewNotice && (
-          <p className="mt-1.5 text-[11px] text-[#6B7280]">{aiPreviewNotice}</p>
+          <p className="mt-1 text-[11px] text-[#667781]">{aiPreviewNotice}</p>
         )}
       </div>
 
       {/* Formulário */}
       <form
         onSubmit={handleSave}
-        className="flex flex-1 flex-col overflow-y-auto px-5 py-4 space-y-4"
+        className="flex flex-1 flex-col overflow-y-auto px-4 py-3.5 space-y-3.5"
       >
         {contact.categoria === 'CDHU' && (
           <>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Número da Conta
               </label>
               <div className="flex gap-1.5">
@@ -358,13 +356,13 @@ export function ContactCard({
                     setIsDirty(true);
                   }}
                   placeholder="00000000"
-                  className="flex-1 rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                  className="flex-1 rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void copyValue('Número da Conta', numeroConta, 'conta')}
                   title="Copiar"
-                  className="rounded-lg border border-[#E5E7EB] px-2.5 text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]"
+                  className="rounded border border-[#d1d7db] px-2 text-[#54656f] hover:bg-[#f0f2f5]"
                 >
                   {copiedField === 'conta' ? (
                     <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -376,9 +374,7 @@ export function ContactCard({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
-                CPF
-              </label>
+              <label className="mb-1 block text-xs text-[#667781]">CPF</label>
               <div className="flex gap-1.5">
                 <input
                   type="text"
@@ -389,13 +385,13 @@ export function ContactCard({
                   }}
                   placeholder="000.000.000-00"
                   maxLength={14}
-                  className="flex-1 rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                  className="flex-1 rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void copyValue('CPF', cpf, 'cpf')}
                   title="Copiar"
-                  className="rounded-lg border border-[#E5E7EB] px-2.5 text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]"
+                  className="rounded border border-[#d1d7db] px-2 text-[#54656f] hover:bg-[#f0f2f5]"
                 >
                   {copiedField === 'cpf' ? (
                     <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -407,7 +403,7 @@ export function ContactCard({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Data de Nascimento
               </label>
               <div className="flex gap-1.5">
@@ -420,7 +416,7 @@ export function ContactCard({
                   }}
                   placeholder="DD/MM/AAAA"
                   maxLength={10}
-                  className="flex-1 rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                  className="flex-1 rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -428,7 +424,7 @@ export function ContactCard({
                     void copyValue('Data de Nascimento', dataNascimento, 'nasc')
                   }
                   title="Copiar"
-                  className="rounded-lg border border-[#E5E7EB] px-2.5 text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]"
+                  className="rounded border border-[#d1d7db] px-2 text-[#54656f] hover:bg-[#f0f2f5]"
                 >
                   {copiedField === 'nasc' ? (
                     <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -440,7 +436,7 @@ export function ContactCard({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Observações / Status da Parcela
               </label>
               <div className="flex items-start gap-1.5">
@@ -452,13 +448,13 @@ export function ContactCard({
                     setIsDirty(true);
                   }}
                   placeholder="Anotações sobre a parcela..."
-                  className="flex-1 rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                  className="flex-1 rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => void copyValue('Observações', observacoes, 'obs')}
                   title="Copiar"
-                  className="rounded-lg border border-[#E5E7EB] p-2.5 text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]"
+                  className="rounded border border-[#d1d7db] p-2 text-[#54656f] hover:bg-[#f0f2f5]"
                 >
                   {copiedField === 'obs' ? (
                     <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -474,7 +470,7 @@ export function ContactCard({
         {contact.categoria === 'FUNCIONARIO_PREFEITURA' && (
           <>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Nome completo
               </label>
               <input
@@ -485,12 +481,12 @@ export function ContactCard({
                   setNome(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Matrícula funcional
               </label>
               <input
@@ -500,12 +496,12 @@ export function ContactCard({
                   setMatricula(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Setor / Secretaria
               </label>
               <input
@@ -515,14 +511,12 @@ export function ContactCard({
                   setSetor(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
-                CPF
-              </label>
+              <label className="mb-1 block text-xs text-[#667781]">CPF</label>
               <input
                 type="text"
                 value={cpf}
@@ -532,12 +526,12 @@ export function ContactCard({
                 }}
                 placeholder="000.000.000-00"
                 maxLength={14}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Observações
               </label>
               <textarea
@@ -547,7 +541,7 @@ export function ContactCard({
                   setObservacoes(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </>
@@ -556,9 +550,7 @@ export function ContactCard({
         {(contact.categoria === 'CLT' || contact.categoria === 'OUTROS') && (
           <>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
-                Nome
-              </label>
+              <label className="mb-1 block text-xs text-[#667781]">Nome</label>
               <input
                 type="text"
                 required
@@ -567,12 +559,12 @@ export function ContactCard({
                   setNome(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Telefone
               </label>
               <input
@@ -583,15 +575,13 @@ export function ContactCard({
                   setTelefone(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
 
             {contact.categoria === 'CLT' && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#6B7280]">
-                  CPF
-                </label>
+                <label className="mb-1 block text-xs text-[#667781]">CPF</label>
                 <input
                   type="text"
                   value={cpf}
@@ -601,13 +591,13 @@ export function ContactCard({
                   }}
                   placeholder="000.000.000-00"
                   maxLength={14}
-                  className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                  className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
                 />
               </div>
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#6B7280]">
+              <label className="mb-1 block text-xs text-[#667781]">
                 Observações
               </label>
               <textarea
@@ -617,23 +607,22 @@ export function ContactCard({
                   setObservacoes(e.target.value);
                   setIsDirty(true);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#1F2937] focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded border border-[#d1d7db] px-2.5 py-1.5 text-sm text-[#111b21] focus:border-[#2563EB] focus:outline-none"
               />
             </div>
           </>
         )}
 
-        {/* Dois botões principais na parte inferior */}
-        <div className="mt-auto space-y-2 pt-3 border-t border-[#E5E7EB]">
+        <div className="mt-auto space-y-2 pt-3 border-t border-[#e9edef]">
           <button
             type="submit"
             disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-xs font-medium tracking-wide text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-60"
           >
             {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Save className="h-4 w-4" />
+              <Save className="h-3.5 w-3.5" />
             )}
             SALVAR ALTERAÇÕES
           </button>
@@ -642,9 +631,9 @@ export function ContactCard({
             <button
               type="button"
               onClick={() => void handleCopyCdhuBundle()}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-medium tracking-wide text-[#1F2937] transition hover:bg-[#F8FAFC]"
+              className="flex w-full items-center justify-center gap-2 rounded border border-[#d1d7db] bg-white px-4 py-2 text-xs font-medium text-[#111b21] hover:bg-[#f0f2f5]"
             >
-              <ClipboardList className="h-4 w-4 text-[#6B7280]" />
+              <ClipboardList className="h-3.5 w-3.5 text-[#54656f]" />
               COPIAR DADOS PARA PARCELA
             </button>
           )}

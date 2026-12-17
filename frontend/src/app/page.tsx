@@ -33,18 +33,18 @@ export default function HomePage() {
   const { socket } = useSocket();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadingConversations, setLoadingConversations] = useState(false);
+  const [loadingConversations, setLoadingConversations] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilterOption>('ALL');
-  const [activeLoadedCategory, setActiveLoadedCategory] =
-    useState<CategoryFilterOption | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Mantém a conversa aberta separadamente para que trocar filtro na barra lateral não quebre o chat aberto
+  const [activeConversation, setActiveConversation] =
+    useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -56,11 +56,11 @@ export default function HomePage() {
   const [newContactModalOpen, setNewContactModalOpen] = useState(false);
   const [quickReplies, setQuickReplies] = useState<QuickReply[]>([]);
 
-  const selectedIdRef = useRef<string | null>(null);
-  selectedIdRef.current = selectedId;
+  const activeConversationIdRef = useRef<string | null>(null);
+  activeConversationIdRef.current = activeConversation?.id ?? null;
 
-  const activeLoadedCategoryRef = useRef<CategoryFilterOption | null>(null);
-  activeLoadedCategoryRef.current = activeLoadedCategory;
+  const selectedCategoryRef = useRef<CategoryFilterOption>('ALL');
+  selectedCategoryRef.current = selectedCategory;
 
   const showArchivedRef = useRef<boolean>(false);
   showArchivedRef.current = showArchived;
@@ -68,13 +68,18 @@ export default function HomePage() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
 
-  // Carregamento manual controlado pelo botão CARREGAR CONVERSAS
-  const loadConversations = useCallback(
-    async (overrideCategory?: CategoryFilterOption, overrideArchived?: boolean) => {
-      const targetCategory = overrideCategory ?? selectedCategory;
-      const targetArchived = overrideArchived ?? showArchived;
+  // Debounce da busca (250ms)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-      // Cancela requisição anterior para evitar race conditions
+  const fetchConversations = useCallback(
+    async (
+      category: CategoryFilterOption,
+      searchTerm: string,
+      archived: boolean
+    ) => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -87,10 +92,10 @@ export default function HomePage() {
 
       try {
         const params: Record<string, string> = {
-          category: targetCategory,
+          category,
         };
-        if (search.trim()) params.search = search.trim();
-        if (targetArchived) {
+        if (searchTerm) params.search = searchTerm;
+        if (archived) {
           params.status = 'ARQUIVADO';
           params.includeArchived = 'true';
         }
@@ -100,28 +105,35 @@ export default function HomePage() {
           { params, signal: controller.signal }
         );
 
-        // Ignora respostas antigas
         if (seq !== requestSeqRef.current) return;
-
         setConversations(res.data.conversations);
-        setActiveLoadedCategory(targetCategory);
-        setHasLoaded(true);
       } catch (err) {
         if (axios.isCancel(err)) return;
         if (seq !== requestSeqRef.current) return;
         const msg = extractApiError(err, 'Erro ao carregar conversas.');
         setLoadError(msg);
-        toast.error(msg);
       } finally {
         if (seq === requestSeqRef.current) {
           setLoadingConversations(false);
         }
       }
     },
-    [selectedCategory, search, showArchived]
+    []
   );
 
-  // Carrega respostas rápidas (não carrega conversas!)
+  // Carrega imediatamente quando muda categoria, busca (debounced) ou arquivadas
+  useEffect(() => {
+    void fetchConversations(selectedCategory, debouncedSearch, showArchived);
+  }, [selectedCategory, debouncedSearch, showArchived, fetchConversations]);
+
+  // Cancela requisição em voo ao desmontar
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  // Carrega respostas rápidas uma única vez
   useEffect(() => {
     api
       .get<{ quickReplies: QuickReply[] }>('/settings/quick-replies')
@@ -150,14 +162,15 @@ export default function HomePage() {
   }, []);
 
   const handleLoadMoreMessages = async () => {
-    if (!selectedId || !nextCursor || loadingMore) return;
+    const activeId = activeConversation?.id;
+    if (!activeId || !nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
       const res = await api.get<{
         messages: Message[];
         hasMore: boolean;
         nextCursor: string | null;
-      }>(`/conversations/${selectedId}/messages`, {
+      }>(`/conversations/${activeId}/messages`, {
         params: { limit: 40, cursor: nextCursor },
       });
       setMessages((prev) => {
@@ -175,7 +188,7 @@ export default function HomePage() {
   };
 
   const handleSelectConversation = async (conv: Conversation) => {
-    setSelectedId(conv.id);
+    setActiveConversation(conv);
     await fetchMessages(conv.id);
 
     if (conv.unreadCount > 0) {
@@ -183,6 +196,7 @@ export default function HomePage() {
         const res = await api.post<{ conversation: Conversation }>(
           `/conversations/${conv.id}/read`
         );
+        setActiveConversation(res.data.conversation);
         setConversations((prev) =>
           prev.map((c) => (c.id === conv.id ? res.data.conversation : c))
         );
@@ -192,12 +206,12 @@ export default function HomePage() {
     }
   };
 
-  // Sincronização em tempo real respeitando rigorosamente o filtro carregado
+  // Sincronização em tempo real respeitando categoria/filtros ativos sem quebrar a conversa aberta
   useEffect(() => {
     if (!socket) return;
 
     const onMessageEvent = (payload: { conversationId: string; message: Message }) => {
-      if (payload.conversationId === selectedIdRef.current) {
+      if (payload.conversationId === activeConversationIdRef.current) {
         setMessages((prev) => {
           const exists = prev.some((m) => m.id === payload.message.id);
           if (exists) {
@@ -211,21 +225,21 @@ export default function HomePage() {
     };
 
     const onConversationUpdated = (updated: Conversation) => {
-      const loadedCat = activeLoadedCategoryRef.current;
-      // Não insere nada se o usuário ainda não clicou em Carregar Conversas
-      if (!loadedCat) return;
+      if (updated.id === activeConversationIdRef.current) {
+        setActiveConversation(updated);
+      }
 
-      const isArchivedFilter = showArchivedRef.current;
-      const matchesArchive = isArchivedFilter
+      const activeCat = selectedCategoryRef.current;
+      const isArchived = showArchivedRef.current;
+      const matchesArchive = isArchived
         ? updated.status === 'ARQUIVADO'
         : updated.status !== 'ARQUIVADO';
       const matchesCat =
-        matchesArchive && matchesActiveCategory(updated.contact.categoria, loadedCat);
+        matchesArchive && matchesActiveCategory(updated.contact.categoria, activeCat);
 
       setConversations((prev) => {
         const exists = prev.some((c) => c.id === updated.id);
         if (!matchesCat) {
-          // Remove se mudou de categoria ou status e não pertence mais ao filtro ativo
           return exists ? prev.filter((c) => c.id !== updated.id) : prev;
         }
         const next = exists
@@ -240,18 +254,22 @@ export default function HomePage() {
     };
 
     const onContactUpdated = (updatedContact: Contact) => {
-      const loadedCat = activeLoadedCategoryRef.current;
-      setConversations((prev) => {
-        const mapped = prev.map((c) =>
-          c.contactId === updatedContact.id
-            ? { ...c, contact: updatedContact }
-            : c
-        );
-        if (!loadedCat) return mapped;
-        return mapped.filter((c) =>
-          matchesActiveCategory(c.contact.categoria, loadedCat)
-        );
-      });
+      setActiveConversation((prev) =>
+        prev && prev.contactId === updatedContact.id
+          ? { ...prev, contact: updatedContact }
+          : prev
+      );
+
+      const activeCat = selectedCategoryRef.current;
+      setConversations((prev) =>
+        prev
+          .map((c) =>
+            c.contactId === updatedContact.id
+              ? { ...c, contact: updatedContact }
+              : c
+          )
+          .filter((c) => matchesActiveCategory(c.contact.categoria, activeCat))
+      );
     };
 
     socket.on('message:new', onMessageEvent);
@@ -270,18 +288,16 @@ export default function HomePage() {
   }, [socket]);
 
   useEffect(() => {
-    if (!socket || !selectedId) return;
-    socket.emit('conversation:join', selectedId);
+    const activeId = activeConversation?.id;
+    if (!socket || !activeId) return;
+    socket.emit('conversation:join', activeId);
     return () => {
-      socket.emit('conversation:leave', selectedId);
+      socket.emit('conversation:leave', activeId);
     };
-  }, [socket, selectedId]);
-
-  const selectedConversation =
-    conversations.find((c) => c.id === selectedId) || null;
+  }, [socket, activeConversation?.id]);
 
   const handleSendMessage = async (conteudo: string) => {
-    if (!selectedConversation) return;
+    if (!activeConversation) return;
     const clientMessageId = `client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     try {
@@ -289,7 +305,7 @@ export default function HomePage() {
         message: Message;
         whatsappDelivered: boolean;
         deliveryNote?: string | null;
-      }>(`/conversations/${selectedConversation.id}/messages`, {
+      }>(`/conversations/${activeConversation.id}/messages`, {
         conteudo,
         clientMessageId,
       });
@@ -300,9 +316,7 @@ export default function HomePage() {
       });
 
       if (res.data.message.status === 'FAILED') {
-        toast.error(
-          res.data.deliveryNote || 'Falha no envio via WhatsApp.'
-        );
+        toast.error(res.data.deliveryNote || 'Falha no envio via WhatsApp.');
       } else if (!res.data.whatsappDelivered && res.data.deliveryNote) {
         toast.info(res.data.deliveryNote);
       }
@@ -321,10 +335,19 @@ export default function HomePage() {
         `/contacts/${contactId}/category`,
         { categoria }
       );
+      setActiveConversation((prev) =>
+        prev && prev.contactId === contactId
+          ? { ...prev, contact: res.data.contact }
+          : prev
+      );
       setConversations((prev) =>
-        prev.map((c) =>
-          c.contactId === contactId ? { ...c, contact: res.data.contact } : c
-        )
+        prev
+          .map((c) =>
+            c.contactId === contactId ? { ...c, contact: res.data.contact } : c
+          )
+          .filter((c) =>
+            matchesActiveCategory(c.contact.categoria, selectedCategory)
+          )
       );
       toast.success('Categoria atualizada.');
     } catch (err) {
@@ -340,6 +363,9 @@ export default function HomePage() {
       const res = await api.patch<{ conversation: Conversation }>(
         `/conversations/${conversationId}/status`,
         { status }
+      );
+      setActiveConversation((prev) =>
+        prev && prev.id === conversationId ? res.data.conversation : prev
       );
       setConversations((prev) => {
         const updated = prev.map((c) =>
@@ -361,6 +387,9 @@ export default function HomePage() {
       const res = await api.post<{ conversation: Conversation }>(
         `/conversations/${conversationId}/unread`
       );
+      setActiveConversation((prev) =>
+        prev && prev.id === conversationId ? res.data.conversation : prev
+      );
       setConversations((prev) =>
         prev.map((c) => (c.id === conversationId ? res.data.conversation : c))
       );
@@ -375,6 +404,9 @@ export default function HomePage() {
       const res = await api.post<{ conversation: Conversation }>(
         `/conversations/${conversationId}/read`
       );
+      setActiveConversation((prev) =>
+        prev && prev.id === conversationId ? res.data.conversation : prev
+      );
       setConversations((prev) =>
         prev.map((c) => (c.id === conversationId ? res.data.conversation : c))
       );
@@ -384,6 +416,11 @@ export default function HomePage() {
   };
 
   const handleContactSaved = (updatedContact: Contact) => {
+    setActiveConversation((prev) =>
+      prev && prev.contactId === updatedContact.id
+        ? { ...prev, contact: updatedContact }
+        : prev
+    );
     setConversations((prev) =>
       prev.map((c) =>
         c.contactId === updatedContact.id
@@ -394,19 +431,11 @@ export default function HomePage() {
   };
 
   const handleNewContactCreated = (newConv: Conversation) => {
-    setHasLoaded(true);
-    setActiveLoadedCategory((prev) => prev ?? 'ALL');
-    setConversations((prev) => [newConv, ...prev]);
-    setSelectedId(newConv.id);
+    setActiveConversation(newConv);
     setMessages([]);
     setContactPanelOpen(false);
-  };
-
-  const handleToggleArchived = () => {
-    const nextArchived = !showArchived;
-    setShowArchived(nextArchived);
-    if (hasLoaded) {
-      void loadConversations(selectedCategory, nextArchived);
+    if (matchesActiveCategory(newConv.contact.categoria, selectedCategory)) {
+      setConversations((prev) => [newConv, ...prev]);
     }
   };
 
@@ -415,22 +444,27 @@ export default function HomePage() {
       <div className="flex h-full w-full overflow-hidden">
         <div
           className={`${
-            selectedId ? 'hidden md:flex' : 'flex'
+            activeConversation ? 'hidden md:flex' : 'flex'
           } h-full w-full md:w-auto shrink-0`}
         >
           <ConversationList
             conversations={conversations}
-            hasLoaded={hasLoaded}
-            selectedId={selectedId}
+            selectedId={activeConversation?.id ?? null}
             loading={loadingConversations}
             error={loadError}
             search={search}
             onSearchChange={setSearch}
             selectedCategory={selectedCategory}
-            onSelectedCategoryChange={setSelectedCategory}
-            onLoadConversations={() => void loadConversations()}
+            onSelectCategory={setSelectedCategory}
+            onRefresh={() =>
+              void fetchConversations(
+                selectedCategory,
+                debouncedSearch,
+                showArchived
+              )
+            }
             showArchived={showArchived}
-            onToggleArchived={handleToggleArchived}
+            onToggleArchived={() => setShowArchived((v) => !v)}
             onSelect={(c) => void handleSelectConversation(c)}
             onOpenNewContact={() => setNewContactModalOpen(true)}
           />
@@ -438,11 +472,11 @@ export default function HomePage() {
 
         <div
           className={`${
-            selectedId ? 'flex' : 'hidden md:flex'
+            activeConversation ? 'flex' : 'hidden md:flex'
           } h-full min-w-0 flex-1`}
         >
           <ChatArea
-            conversation={selectedConversation}
+            conversation={activeConversation}
             messages={messages}
             loadingMessages={loadingMessages}
             hasMoreMessages={hasMoreMessages}
@@ -456,17 +490,17 @@ export default function HomePage() {
             contactPanelOpen={contactPanelOpen}
             onToggleContactPanel={() => setContactPanelOpen((v) => !v)}
             onBackMobile={() => {
-              setSelectedId(null);
+              setActiveConversation(null);
               setContactPanelOpen(false);
             }}
             quickReplies={quickReplies}
           />
         </div>
 
-        {selectedConversation && (
+        {activeConversation && (
           <ContactCard
-            contact={selectedConversation.contact}
-            conversationId={selectedConversation.id}
+            contact={activeConversation.contact}
+            conversationId={activeConversation.id}
             open={contactPanelOpen}
             onClose={() => setContactPanelOpen(false)}
             onSaved={handleContactSaved}

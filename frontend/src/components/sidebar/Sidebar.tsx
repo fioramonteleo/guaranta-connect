@@ -9,7 +9,6 @@ import {
   Settings,
   Shield,
   LogOut,
-  Building2,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
@@ -25,7 +24,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { href: '/', label: 'Atendimentos', icon: MessageSquare },
   { href: '/whatsapp', label: 'Conexão WhatsApp', icon: QrCode },
-  { href: '/admin', label: 'Administração', icon: Shield, adminOnly: true },
+  { href: '/admin', label: 'Usuários', icon: Shield, adminOnly: true },
   { href: '/settings', label: 'Configurações', icon: Settings },
 ];
 
@@ -40,23 +39,10 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Sidebar fixa compacta */}
-      <aside className="hidden md:flex w-16 shrink-0 flex-col items-center justify-between border-r border-[#E5E7EB] bg-white py-3.5 select-none z-20">
-        <div className="flex flex-col items-center gap-4">
-          <Link
-            href="/"
-            title="Guarantã Connect"
-            className="group relative flex h-9 w-9 items-center justify-center rounded-lg bg-[#1D4ED8] text-white transition hover:bg-[#1E40AF]"
-          >
-            <Building2 className="h-4 w-4" />
-            <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-md bg-[#1F2937] px-2.5 py-1 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100">
-              Guarantã Connect
-            </span>
-          </Link>
-
-          <div className="h-px w-7 bg-[#E5E7EB]" />
-
-          <nav className="flex flex-col items-center gap-1.5">
+      {/* Rail lateral compacto estilo WhatsApp Web */}
+      <aside className="hidden md:flex w-14 shrink-0 flex-col items-center justify-between border-r border-[#d1d7db] bg-[#f0f2f5] py-3 select-none z-20">
+        <div className="flex flex-col items-center gap-2">
+          <nav className="flex flex-col items-center gap-1">
             {visibleItems.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -69,14 +55,14 @@ export function Sidebar() {
                   key={item.href}
                   href={item.href}
                   title={item.label}
-                  className={`group relative flex h-10 w-10 items-center justify-center rounded-lg transition ${
+                  className={`group relative flex h-10 w-10 items-center justify-center rounded transition-colors ${
                     isActive
-                      ? 'bg-[#EFF6FF] text-[#2563EB]'
-                      : 'text-[#6B7280] hover:bg-[#F8FAFC] hover:text-[#1F2937]'
+                      ? 'bg-[#d9e2ec] text-[#111b21]'
+                      : 'text-[#54656f] hover:bg-[#e4e7ea] hover:text-[#111b21]'
                   }`}
                 >
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                  <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-md bg-[#1F2937] px-2.5 py-1 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100">
+                  <Icon className="h-[19px] w-[19px]" strokeWidth={1.75} />
+                  <span className="pointer-events-none absolute left-12 z-50 whitespace-nowrap rounded bg-[#111b21] px-2.5 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100">
                     {item.label}
                   </span>
                 </Link>
@@ -87,26 +73,23 @@ export function Sidebar() {
 
         <div className="flex flex-col items-center gap-3">
           <div
-            title={connected ? 'Tempo real conectado' : 'Reconectando'}
+            title={connected ? 'Conectado' : 'Reconectando'}
             className="flex items-center justify-center"
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                connected ? 'bg-emerald-500' : 'bg-amber-400'
+                connected ? 'bg-emerald-600' : 'bg-amber-500'
               }`}
             />
           </div>
 
           {user && (
-            <div
-              title={`${user.nome} (@${user.username})`}
-              className="group relative"
-            >
+            <div title={`${user.nome} (@${user.username})`} className="group relative">
               <DefaultContactAvatar size="sm" />
-              <span className="pointer-events-none absolute left-14 top-1/2 -translate-y-1/2 z-50 whitespace-nowrap rounded-md bg-[#1F2937] px-2.5 py-1.5 text-xs text-white opacity-0 transition group-hover:opacity-100">
+              <span className="pointer-events-none absolute left-12 top-1/2 -translate-y-1/2 z-50 whitespace-nowrap rounded bg-[#111b21] px-2.5 py-1.5 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100">
                 <span className="block font-medium">{user.nome}</span>
                 <span className="block text-[10px] text-gray-300">
-                  @{user.username} • {user.perfil}
+                  @{user.username}
                 </span>
               </span>
             </div>
@@ -116,10 +99,10 @@ export function Sidebar() {
             type="button"
             onClick={() => void logout()}
             title="Sair"
-            className="group relative flex h-9 w-9 items-center justify-center rounded-lg text-[#6B7280] transition hover:bg-red-50 hover:text-red-600"
+            className="group relative flex h-9 w-9 items-center justify-center rounded text-[#54656f] transition-colors hover:bg-[#e4e7ea] hover:text-red-700"
           >
             <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-md bg-[#1F2937] px-2.5 py-1 text-xs font-medium text-white opacity-0 transition group-hover:opacity-100">
+            <span className="pointer-events-none absolute left-12 z-50 whitespace-nowrap rounded bg-[#111b21] px-2.5 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100">
               Sair
             </span>
           </button>
@@ -127,7 +110,7 @@ export function Sidebar() {
       </aside>
 
       {/* Navegação inferior móvel */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 flex h-14 items-center justify-around border-t border-[#E5E7EB] bg-white px-2 md:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 flex h-14 items-center justify-around border-t border-[#d1d7db] bg-[#f0f2f5] px-2 md:hidden">
         {visibleItems.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -139,8 +122,8 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                isActive ? 'text-[#2563EB]' : 'text-[#6B7280]'
+              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 text-[11px] font-medium ${
+                isActive ? 'text-[#111b21]' : 'text-[#54656f]'
               }`}
             >
               <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
@@ -151,7 +134,7 @@ export function Sidebar() {
         <button
           type="button"
           onClick={() => void logout()}
-          className="flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-medium text-[#6B7280] hover:text-red-600"
+          className="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[11px] font-medium text-[#54656f]"
         >
           <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} />
           <span>Sair</span>

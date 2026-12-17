@@ -10,8 +10,8 @@ interface DefaultContactAvatarProps {
 
 const SIZE_MAP = {
   sm: { box: 'h-8 w-8', icon: 'h-4 w-4' },
-  md: { box: 'h-9 w-9', icon: 'h-4 w-4' },
-  lg: { box: 'h-11 w-11', icon: 'h-5 w-5' },
+  md: { box: 'h-10 w-10', icon: 'h-5 w-5' },
+  lg: { box: 'h-12 w-12', icon: 'h-6 w-6' },
 };
 
 export function DefaultContactAvatar({
