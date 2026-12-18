@@ -220,7 +220,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
       });
 
       sock.ev.on('messages.upsert', async (event) => {
-        if (event.type !== 'notify') return;
+        if (event.type !== 'notify' && event.type !== 'append') return;
         for (const msg of event.messages) {
           await this.handleRawMessage(msg);
         }
@@ -285,7 +285,8 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
 
   private async handleRawMessage(msg: WAMessage): Promise<void> {
     try {
-      if (!msg.key || msg.key.fromMe) return;
+      if (!msg.key) return;
+      const isFromMe = Boolean(msg.key.fromMe);
       const remoteJid = msg.key.remoteJid || '';
       if (
         !remoteJid ||
@@ -341,7 +342,8 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
           whatsappMessageId,
           phone,
           whatsappJid: preferredReplyJid,
-          pushName: msg.pushName || null,
+          pushName: isFromMe ? null : msg.pushName || null,
+          fromMe: isFromMe,
           content: meta.content.trim(),
           tipo: meta.tipo,
           mediaUrl,
@@ -351,7 +353,7 @@ class BaileysWhatsAppService implements IWhatsAppProvider {
         });
       }
     } catch (err) {
-      logger.error({ err }, 'Erro ao processar mensagem recebida do WhatsApp');
+      logger.error({ err }, 'Erro ao processar mensagem do WhatsApp');
     }
   }
 

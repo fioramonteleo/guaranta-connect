@@ -15,6 +15,7 @@ export interface IncomingWhatsAppMessage {
   phone: string;
   whatsappJid: string;
   pushName: string | null;
+  fromMe?: boolean;
   content: string;
   tipo?: 'TEXT' | 'AUDIO' | 'IMAGE' | 'DOCUMENT';
   mediaUrl?: string | null;

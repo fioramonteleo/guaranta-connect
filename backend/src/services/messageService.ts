@@ -43,6 +43,8 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
     });
   }
 
+  const isFromMe = Boolean(incoming.fromMe);
+
   // Localiza ou cria conversa única por contato
   let conversation = await prisma.conversation.findUnique({
     where: { contactId: contact.id },
@@ -52,8 +54,8 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
     conversation = await prisma.conversation.create({
       data: {
         contactId: contact.id,
-        status: 'ABERTO',
-        unreadCount: 1,
+        status: isFromMe ? 'EM_ATENDIMENTO' : 'ABERTO',
+        unreadCount: isFromMe ? 0 : 1,
         lastMessageAt: incoming.timestamp,
       },
     });
@@ -61,9 +63,17 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
     conversation = await prisma.conversation.update({
       where: { id: conversation.id },
       data: {
-        unreadCount: { increment: 1 },
-        lastMessageAt: incoming.timestamp,
-        status: conversation.status === 'ARQUIVADO' ? 'ABERTO' : conversation.status,
+        ...(isFromMe ? { unreadCount: 0 } : { unreadCount: { increment: 1 } }),
+        lastMessageAt:
+          incoming.timestamp.getTime() > conversation.lastMessageAt.getTime()
+            ? incoming.timestamp
+            : conversation.lastMessageAt,
+        status:
+          conversation.status === 'ARQUIVADO'
+            ? 'ABERTO'
+            : isFromMe && conversation.status === 'ABERTO'
+            ? 'EM_ATENDIMENTO'
+            : conversation.status,
       },
     });
   }
@@ -77,8 +87,8 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
       mediaUrl: incoming.mediaUrl ?? null,
       mediaMimeType: incoming.mediaMimeType ?? null,
       mediaFileName: incoming.mediaFileName ?? null,
-      direcao: 'INBOUND',
-      status: 'DELIVERED',
+      direcao: isFromMe ? 'OUTBOUND' : 'INBOUND',
+      status: isFromMe ? 'SENT' : 'DELIVERED',
       timestamp: incoming.timestamp,
     },
   });
@@ -92,13 +102,14 @@ export async function handleIncomingWhatsAppMessage(incoming: IncomingWhatsAppMe
     },
   });
 
-  socketManager.emit('message:new', {
+  const eventName = isFromMe ? 'message:sent' : 'message:new';
+  socketManager.emit(eventName, {
     conversationId: conversation.id,
     contactName: contact.nome,
     contactCategory: contact.categoria,
     message,
   });
-  socketManager.emitToConversation(conversation.id, 'message:new', {
+  socketManager.emitToConversation(conversation.id, eventName, {
     conversationId: conversation.id,
     contactName: contact.nome,
     contactCategory: contact.categoria,
